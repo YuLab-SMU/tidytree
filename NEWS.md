@@ -1,3 +1,7 @@
+# tidytree 0.5.0
+
++ `as.phylo.tbl_tree()` now halves edge lengths when `attr(x, "bl_scale")` is `"hclust_height"`, so a `tbl_tree` from an hclust-based ggtree plot restores the original hclust heights via `as.hclust()` (2026-12-01, Tue)
+
 # tidytree 0.4.9
 
 + add `offspring_bulk()`, which returns the descendants of many nodes in a

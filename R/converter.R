@@ -13,6 +13,11 @@ as.phylo.treedata <- function(x, ...) {
 ## original contributed by Bradley Jones and modified by Guangchuang Yu
 as.phylo.tbl_tree <- function(x, ...) {
     valid.tbl_tree(x)
+    ## Read before mutate() below rebuilds the tibble (custom attributes are
+    ## dropped). "hclust_height" means branch.length holds full height
+    ## differences; ape::as.hclust.phylo() expects half edge lengths
+    ## (height = 2 * branching.times).
+    bl_scale <- attr(x, "bl_scale")
 
     edge <- x[, c("parent", "node")]
     i <- which(edge[,1] != 0 & edge[,1] != edge[,2])
@@ -21,6 +26,10 @@ as.phylo.tbl_tree <- function(x, ...) {
         edge.length <- NULL
     } else {
         edge.length <- x$branch.length[i]
+    }
+
+    if (identical(bl_scale, "hclust_height") && !is.null(edge.length)) {
+        edge.length <- edge.length / 2
     }
 
     x %<>% mutate(isTip = ! .data$node %in% .data$parent)
