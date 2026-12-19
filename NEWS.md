@@ -1,3 +1,8 @@
+# tidytree 0.5.0.001
+
++ `tidynetwork()` represents explicit and split phylogenetic networks as node and edge tibbles with validation (`isTip`, `is_hybrid`, `edge_type`, `gamma`), plus `print()`, `Ntip()` and `Nnode()` methods (2026-12-19, Sat)
++ add the `as.tidynetwork()` generic to convert network objects from other packages to `tidynetwork` (2026-12-19, Sat)
+
 # tidytree 0.5.0
 
 + `as.phylo.tbl_tree()` now halves edge lengths when `attr(x, "bl_scale")` is `"hclust_height"`, so a `tbl_tree` from an hclust-based ggtree plot restores the original hclust heights via `as.hclust()` (2026-12-01, Tue)
