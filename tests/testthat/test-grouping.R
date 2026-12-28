@@ -266,6 +266,41 @@ test_that("groupClade handles treedata re-grouping without .x/.y column collisio
     expect_identical(out$group, as_tibble(groupClade(tr, c(CladeA = 11, CladeB = 13)))$group)
 })
 
+test_that("groupClade.treedata never drops a user column named like the group", {
+    tr <- ape::rtree(8)
+    tb <- as_tibble(tr)
+    tb$group <- paste0("user", seq_len(nrow(tb)))
+    tb$score <- seq_len(nrow(tb)) * 0.5
+    td <- as.treedata(tb)
+
+    td2 <- groupClade(td, c(CladeA = 11, CladeB = 13))
+
+    ## The annotation slots must be byte-for-byte untouched
+    expect_identical(td2@data, td@data)
+    expect_identical(td2@extraInfo, td@extraInfo)
+    expect_identical(get.data(td2)$group, tb$group)
+
+    ## The tidy view shows the new grouping, with no dplyr collision suffixes
+    out <- as_tibble(td2)
+    expect_false(any(grepl("\\.(x|y|anno)$", colnames(out))))
+    expect_identical(out$group,
+                     as_tibble(groupClade(tr, c(CladeA = 11, CladeB = 13)))$group)
+    expect_identical(out$score, tb$score)
+})
+
+test_that("as_tibble.treedata explains a group/annotation name collision once", {
+    tr <- ape::rtree(8)
+    tb <- as_tibble(tr)
+    tb$Taxon <- paste0("user", seq_len(nrow(tb)))
+    td <- groupClade(as.treedata(tb), 10, group_name = "Taxon")
+
+    ## A distinct group_name gives a fresh frequency id, so the one-time
+    ## message is guaranteed to fire here regardless of test order.
+    expect_message(out <- as_tibble(td), "get.data")
+    expect_false(any(grepl("\\.(x|y|anno)$", colnames(out))))
+    expect_identical(get.data(td)$Taxon, tb$Taxon)
+})
+
 test_that("groupClade guards against NA/empty character labels, sparse TaxIDs, filtered subforests, DAGs, and cycles", {
     ## 1. NA and "" in character .node must NOT match unlabelled internal nodes
     tr_partial <- read.tree(text = "((A,B)CladeAB,(C,D));")
