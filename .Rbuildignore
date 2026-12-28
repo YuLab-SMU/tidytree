@@ -2,6 +2,7 @@
 ^\.Rproj\.user$
 Makefile
 CONTRIBUTORS.md
+GROUPING-DATA-MODEL.md
 README.Rmd
 CONDUCT.md
 README.md

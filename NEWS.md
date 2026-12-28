@@ -1,4 +1,4 @@
-# tidytree 0.5.0.002
+# tidytree 0.5.0.003
 
 + `groupClade()` now defines clades directly on parent/node edges (`Clade(v) = {v} + descendants`), fixing single-child (unary) branches and unifying `phylo`, `treedata` and `tbl_tree` behaviour; `phylo`/`treedata` methods now honour `overlap` (2026-12-28, Sun, #51, PR #53)
 + `groupClade.treedata()` no longer removes user annotation columns that share the group name; `as_tibble.treedata()` resolves the collision in favour of the grouping attribute (with a one-time message) while `get.data()` keeps the original column (2026-12-28, Sun)
