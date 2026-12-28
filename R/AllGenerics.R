@@ -59,7 +59,8 @@ groupOTU <- function(.data, .node, group_name = 'group', ...) {
 #' @title groupClade
 #' @inheritParams groupOTU
 #' @param overlap character one of `overwrite`, `origin` and `abandon`,
-#' default is `overwrite`.
+#' default is `overwrite`. Honoured by all methods (`phylo`, `treedata` and
+#' `tbl_tree`).
 #' @return updated tree with group information or group index
 #' @author Guangchuang Yu
 #' @export

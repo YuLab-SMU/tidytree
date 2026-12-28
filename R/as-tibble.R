@@ -63,7 +63,29 @@ as_tibble.treedata <- function(x, ...) {
             by <- c(by, "parent")
             tree_anno$parent <- as.integer(tree_anno$parent)
         }
-        res <- full_join(res, tree_anno, by=by)
+        ## A group attribute (from groupOTU/groupClade) takes precedence over
+        ## an identically named column in @data/@extraInfo. Drop it from the
+        ## annotation side so full_join() never produces `<name>.x`/`<name>.y`
+        ## while get.data() still exposes the user's original column.
+        aa <- names(attributes(x@phylo))
+        group <- aa[!aa %in% c("names", "class", "order", "reroot", "node_map")]
+        conflict <- intersect(group, colnames(tree_anno))
+        conflict <- conflict[!conflict %in% by]
+        if (length(conflict) > 0) {
+            rlang::inform(
+                c("Grouping column(s) in the tidy view come from the tree attribute:",
+                  paste0("  ", paste(conflict, collapse = ", ")),
+                  "The identically named column(s) in @data/@extraInfo are kept;",
+                  "access them with get.data()."),
+                .frequency = "once",
+                .frequency_id = paste0("tidytree-group-conflict-",
+                                       paste(conflict, collapse = "-"))
+            )
+            tree_anno <- tree_anno[, setdiff(colnames(tree_anno), conflict),
+                                   drop = FALSE]
+        }
+        res <- full_join(res, tree_anno, by = by,
+                         suffix = c("", ".anno"))
     }
     return(res)
 }

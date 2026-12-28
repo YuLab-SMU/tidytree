@@ -23,8 +23,8 @@ need it.
 \description{
 \code{\link[=offspring]{offspring()}} walks one subtree per call. Calling it once per node is
 O(n^2): 1.3 s at 1000 tips and 3 s at 2000. This function computes the
-descendants of every requested node in a single post-order pass, which is
-about 50 times faster for that pattern.
+descendants of every requested node in a single pass, which is about 50
+times faster for that pattern and uses O(n) memory even on deep ladder trees.
 }
 \examples{
 library(ape)

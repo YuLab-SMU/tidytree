@@ -1,27 +1,36 @@
-#' @importFrom ape extract.clade
 #' @method groupClade phylo
 #' @export
-groupClade.phylo <- function(.data, .node, group_name = "group", ...) {
-    if (length(.node) == 1) {
-        clade <- extract.clade(.data, .node)
-        tips <- clade$tip.label
-    } else {
-        tips <- lapply(.node, function(x) {
-            clade <- extract.clade(.data, x)
-            clade$tip.label
-        })
+groupClade.phylo <- function(.data, .node, group_name = "group",
+                             overlap = "overwrite", ...) {
+    overlap <- match.arg(overlap, c("origin", "overwrite", "abandon"))
+    n <- getNodeNum(.data)
+    label_lookup <- function(lbl) {
+        m <- nodeid(.data, lbl)
+        m[!is.na(m)]
     }
-
-    groupOTU(.data, tips, group_name)
+    attr(.data, group_name) <- .group_clade_factor(
+        parent = .data$edge[, 1L],
+        node = .data$edge[, 2L],
+        .node = .node,
+        query_ids = seq_len(n),
+        overlap = overlap,
+        max_id = n,
+        label_lookup = label_lookup
+    )
+    return(.data)
 }
 
 #' @method groupClade treedata
 #' @export
-groupClade.treedata <- function(.data, .node, group_name = "group", ...) {
-    .data@phylo <- groupClade(as.phylo(.data), .node, group_name, ...)
+groupClade.treedata <- function(.data, .node, group_name = "group",
+                                overlap = "overwrite", ...) {
+    overlap <- match.arg(overlap, c("origin", "overwrite", "abandon"))
+    .data@phylo <- groupClade(as.phylo(.data), .node,
+                              group_name = group_name,
+                              overlap = overlap, ...)
+    ## Keep @data / @extraInfo untouched: a column coincidentally named
+    ## `group_name` is user annotation, not ours to delete. The group
+    ## attribute produced above is authoritative for the tidy view;
+    ## as_tibble.treedata() resolves the collision in favour of it.
     .data
 }
-
-
-
-
