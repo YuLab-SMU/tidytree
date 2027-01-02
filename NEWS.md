@@ -1,4 +1,6 @@
-# tidytree 0.5.0.008
+# tidytree 0.5.0.009
+
++ add an isolated-library compatibility check for grouping across treeio, treelayout, ggtree, ggtreeExtra and MicrobiotaProcess (2027-01-02, Sat)
 
 + store grouping results in `.tidytree_groups` with safe legacy attribute mirrors, and keep grouping and annotation provenance through `tbl_tree` conversions and tidy verbs (2027-01-02, Sat)
 

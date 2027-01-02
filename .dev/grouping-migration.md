@@ -24,4 +24,6 @@
 
 在隔离 R 库中加载候选版本。分别验证 `treeio` 读入、`treelayout` 坐标表、`ggtree` 的 `aes(color = group)`、`ggtreeExtra` 图层和 `MicrobiotaProcess` 树数据流程。按节点身份比较分组、用户值和绘图映射，记录版本与跳过原因。验证脚本留在开发目录，避免引入运行时依赖。
 
+运行：`Rscript .dev/validate-group-compat.R --report /tmp/group-compat-report.json`。
+
 只有反向依赖与旧对象测试通过，并明确告知直接读取属性的用户后，才另行评估移除镜像。本轮保留镜像。
