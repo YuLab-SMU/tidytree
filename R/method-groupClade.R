@@ -9,6 +9,7 @@ groupClade.phylo <- function(.data, .node, group_name = "group",
         m <- nodeid(.data, lbl)
         m[!is.na(m)]
     }
+    existing_groups <- group_names(.data)
     attr(.data, group_name) <- .group_clade_factor(
         parent = .data$edge[, 1L],
         node = .data$edge[, 2L],
@@ -18,6 +19,8 @@ groupClade.phylo <- function(.data, .node, group_name = "group",
         max_id = n,
         label_lookup = label_lookup
     )
+    .data <- .set_group_marker(.data,
+                               union(existing_groups, group_name))
     return(.data)
 }
 

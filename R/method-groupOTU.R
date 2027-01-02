@@ -59,6 +59,7 @@ gfocus <- function(phy, focus, group_name, focus_label=NULL,
 groupOTU.phylo <- function(.data, .node, group_name="group", ...) {
     phy <- .data
     focus <- .node
+    existing_groups <- group_names(phy)
     attr(phy, group_name) <- NULL
     if ( is(focus, "list") ) {
         for (i in seq_along(focus)) {
@@ -70,6 +71,7 @@ groupOTU.phylo <- function(.data, .node, group_name="group", ...) {
     res <- attr(phy, group_name)
     res[is.na(res)] <- 0
     attr(phy, group_name) <- factor(res)
+    phy <- .set_group_marker(phy, union(existing_groups, group_name))
     return(phy)
 }
 

@@ -278,13 +278,20 @@ build_new_tree <- function(tree, node2old_new_lab, template = NULL, node_map = N
 
     # Preserve custom phylo attributes (e.g. groupOTU/groupClade factors),
     # remapped onto the new node numbering. Structural attributes such as
-    # `order` are owned by ape and must not be copied.
+    # `order` are owned by ape and must not be copied. Keep an explicit group
+    # marker only for groups whose attribute was actually remapped.
     if (!is.null(template) && !is.null(node_map)) {
+        copied <- character(0)
         for (a in setdiff(names(attributes(template)), .tidytree_reserved_phylo_attrs)) {
             val <- attr(template, a)
             if (length(val) != ape::Nnode(template, internal.only = FALSE)) next
             idx <- match(seq_len(ape::Nnode(res, internal.only = FALSE)), node_map$new)
             attr(res, a) <- val[node_map$old[idx]]
+            copied <- c(copied, a)
+        }
+        if (.has_group_marker(template)) {
+            marker <- intersect(.group_marker_names(template), copied)
+            res <- .set_group_marker(res, marker)
         }
     }
     return(res)

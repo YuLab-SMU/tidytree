@@ -1,4 +1,6 @@
-# tidytree 0.5.0.006
+# tidytree 0.5.0.007
+
++ add `group_names()`, `get_group()`, `get_groups()` and `drop_group()` for trees and tidy tables (2027-01-02, Sat)
 
 + preserve node groups after pruning and rerooting, protect tree columns, and retain colliding annotations (2027-01-02, Sat)
 

@@ -61,9 +61,7 @@ test_that("tbl_tree grouping preserves colliding user columns and supports regro
 })
 
 test_that("as_tibble records grouping columns for tbl_tree regroup", {
-  tr <- ape::rtree(4)
-  n <- ape::Nnode(tr, internal.only = FALSE)
-  attr(tr, "grp") <- factor(rep(c("a", "b"), length.out = n))
+  tr <- groupClade(ape::rtree(4), .node = 5, group_name = "grp")
   tbl <- tibble::as_tibble(tr)
   expect_equal(attr(tbl, ".tidytree_group_cols"), "grp")
 

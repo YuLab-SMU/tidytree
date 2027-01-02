@@ -25,7 +25,7 @@
         ## In the annotation/tidy-verb view, user annotation columns win over
         ## an identically named grouping attribute column; otherwise a column
         ## in @data/@extraInfo would be shadowed by the grouping column.
-        group <- .group_attr_names(phy, ape::Nnode(phy, internal.only = FALSE))
+        group <- .phylo_group_names(phy)
         conflict <- intersect(group, union(data_cols, extra_cols))
         if (length(conflict) > 0) {
             trdf <- trdf[, setdiff(colnames(trdf), conflict), drop = FALSE]
@@ -43,7 +43,7 @@
     if (inherits(td, "phylo")){
         td <- treedata(phylo=td)
     }
-    group_cols <- .group_attr_names(td@phylo, ape::Nnode(td@phylo, internal.only = FALSE))
+    group_cols <- .phylo_group_names(td@phylo)
     data_group <- intersect(group_cols, colnames(td@data))
     extra_group <- intersect(group_cols, colnames(td@extraInfo))
     both_group <- intersect(data_group, extra_group)

@@ -33,12 +33,15 @@ as_tibble.phylo <- function(x, ...) {
         res$branch.length[res$parent == res$node] = phylo$root.edge
 
     res <- res[order(res$node),]
-    group <- .group_attr_names(phylo, nrow(res))
-    if (length(group) > 0) {
-        for (group_ in group) {
-            ## groupOTU & groupClade
-            res[[group_]] <- attr(phylo, group_)
-        }
+    attrs <- .group_attr_names(phylo, nrow(res))
+    for (a in attrs) {
+        ## Export all node-length attributes as readable columns. Only
+        ## explicitly recorded groups (or the legacy `group` factor) are
+        ## marked as grouping columns.
+        res[[a]] <- attr(phylo, a)
+    }
+    group <- .phylo_group_names(phylo)
+    if (.has_group_marker(phylo) || length(group) > 0) {
         attr(res, ".tidytree_group_cols") <- group
     }
     #class(res) <- c("tbl_tree", class(res))
@@ -115,8 +118,7 @@ as_tibble.phylo <- function(x, ...) {
                                                data_cols = character(0),
                                                extra_cols = character(0)) {
     if (is.null(annotda) || nrow(annotda) == 0L) return(annotda)
-    n_nodes <- ape::Nnode(phylo, internal.only = FALSE)
-    group <- .group_attr_names(phylo, n_nodes)
+    group <- .phylo_group_names(phylo)
     cn <- colnames(annotda)
     data_cols <- setdiff(data_cols, by)
     extra_cols <- setdiff(extra_cols, by)
@@ -151,6 +153,7 @@ as_tibble.phylo <- function(x, ...) {
 as_tibble.treedata <- function(x, ...) {
     res <- as_tibble(x@phylo)
     group_cols <- .tidytree_tbl_group_cols(res)
+    has_group_marker <- .has_group_marker(res)
     tree_anno <- as_tibble(get_tree_data(x))
     if (nrow(tree_anno) > 0) {
         by <- "node"
@@ -173,7 +176,7 @@ as_tibble.treedata <- function(x, ...) {
         res <- full_join(res, tree_anno, by = by,
                          suffix = c("", ".anno"))
     }
-    if (length(group_cols) > 0) {
+    if (has_group_marker || length(group_cols) > 0) {
         attr(res, ".tidytree_group_cols") <-
             intersect(group_cols, colnames(res))
     }
