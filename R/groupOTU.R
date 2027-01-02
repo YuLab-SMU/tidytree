@@ -19,13 +19,33 @@ groupOTU.tbl_tree <- function(.data, .node,
                                         ...)
     }
 
-    rn <- rootnode(.data)$node
-    if (sum(.data[[group_name]] == .data[[group_name]][rn]) == 1) {
-        ## only root node is not classify as a group
-        .data[[group_name]][rn] <- NA
+    if (is.null(.data[[group_name]])) {
+        .data[[group_name]] <- rep(0, nrow(.data))
     }
-    .data[[group_name]] <- factor(.data[[group_name]])
+    gv <- .data[[group_name]]
+    gv[is.na(gv)] <- 0
+    rn <- .rootnode_id.tbl_tree(.data)
+    if (!is.na(rn)) {
+        rpos <- match(rn, .data$node)
+        if (sum(gv == gv[rpos]) == 1) {
+            ## only root node is not classified as a group
+            gv[rpos] <- NA
+        }
+    }
+    .data[[group_name]] <- factor(gv)
     return(.data)
+}
+
+## Root node ID for tbl_tree, including filtered/sparse tables whose root
+## self-loop row has been removed.
+.rootnode_id.tbl_tree <- function(.data) {
+    rn <- rootnode(.data)$node
+    if (length(rn) == 1L && !is.na(rn)) return(rn)
+    ## Filtered/sparse table without the root self-loop row: the root is the
+    ## node present in the table whose parent is not itself present.
+    cand <- .data$node[!is.na(.data$parent) & !.data$parent %in% .data$node]
+    if (length(cand) == 1L) return(cand)
+    NA_integer_
 }
 
 #' @noRd
@@ -44,10 +64,11 @@ groupOTU.tbl_tree <- function(.data, .node,
 
     focus <- .node
     if (is.character(focus)) {
-        focus <- filter(.data, .data$label %in% .node)$node
+        focus <- dplyr::filter(.data, .data$label %in% .node)$node
     }
 
     n <- nrow(.data)
+    node_ids <- .data$node
 
     if (is.null(.data[[group_name]])) {
         foc <- rep(0, n)
@@ -58,6 +79,10 @@ groupOTU.tbl_tree <- function(.data, .node,
     g <- max(suppressWarnings(as.numeric(foc)), na.rm=TRUE) + 1
     if (is.null(focus_label)) {
         focus_label <- g
+    }
+    if (length(focus) == 0L) {
+        .data[[group_name]] <- foc
+        return(.data)
     }
 
     anc <- lapply(focus, function(.node) sort(ancestor(.data, .node)$node))
@@ -76,30 +101,36 @@ groupOTU.tbl_tree <- function(.data, .node,
     d <- -(1:(i - 1L))
     x <- unique(unlist(lapply(anc, function(x) x[d])))
     hit <- unique(c(anc[[1]][i-1L], x, focus))
+    ## `foc` is row-aligned, while `hit` holds node IDs: translate once.
+    hit_idx <- match(hit, node_ids)
+    hit_idx <- hit_idx[!is.na(hit_idx)]
 
     if (overlap == "origin") {
-        sn <- hit[is.na(foc[hit]) | foc[hit] == 0]
+        sn_idx <- hit_idx[is.na(foc[hit_idx]) | foc[hit_idx] == 0]
     } else if (overlap == "abandon") {
-        idx <- !is.na(foc[hit]) & foc[hit] != 0
-        foc[hit[idx]] <- NA
-        sn <- hit[!idx]
+        idx <- !is.na(foc[hit_idx]) & foc[hit_idx] != 0
+        foc[hit_idx[idx]] <- NA
+        sn_idx <- hit_idx[!idx]
     } else {
-        sn <- hit
+        sn_idx <- hit_idx
     }
 
-    if (length(sn) > 0 && connect) {
-        y <- filter(.data, .data$node %in% sn) %>% group_by(.data$parent)  %>% summarize(degree = n())
+    if (length(sn_idx) > 0 && connect) {
+        sn <- node_ids[sn_idx]
+        y <- dplyr::filter(.data, .data$node %in% sn) %>%
+             group_by(.data$parent) %>%
+             summarize(degree = length(.data$node))
         if ( sum(y$degree > 1) == 1 ) {
             sn <- focus
+            sn_idx <- match(sn, node_ids)
+            sn_idx <- sn_idx[!is.na(sn_idx)]
         }
     }
 
-    if (length(sn)) {
-        foc[sn] <- focus_label
+    if (length(sn_idx)) {
+        foc[sn_idx] <- focus_label
     }
 
-    .data[[group_name]] <- foc[match(1:n, .data$node)]
+    .data[[group_name]] <- foc
     return(.data)
 }
-
-

@@ -42,10 +42,11 @@ offspring.tbl_tree <- function(.data, .node, tiponly = FALSE, self_include = FAL
         if (self_include) {
             ## with tiponly the node itself only comes back when it is a tip,
             ## which is what the single-node path does
-            n_tip <- sum(!.data$node %in% .data$parent)
             res <- lapply(seq_along(res), function(i) {
                 nd <- .node[i]
-                if (tiponly && nd > n_tip) return(res[[i]])
+                if (tiponly && (nd %in% .data$parent || !nd %in% .data$node)) {
+                    return(res[[i]])
+                }
                 rbind(.data[.data$node == nd, ], res[[i]])
             })
         }
@@ -61,11 +62,11 @@ offspring.tbl_tree <- function(.data, .node, tiponly = FALSE, self_include = FAL
     ## with rootnode.tbl_tree()/child.tbl_tree() re-scans the whole table on
     ## every call (~0.10 s and ~0.13 s per 2000 calls at 1000 tips).
     kids <- .offspring_kids(.data, .data$parent, .data$node)
-    rn <- .offspring_root(.data, .data$parent, .data$node)
 
-    ## direct children of .node, excluding the root (which points at itself)
-    x <- .data[.data$parent == .node, ]
-    x <- x[x$node != rn, ]
+    ## direct children of .node, excluding any root self-loop row; use
+    ## topological structure rather than a root-ID threshold so filtered
+    ## tables with sparse node IDs behave identically to complete ones.
+    x <- .data[.data$parent == .node & .data$parent != .data$node, ]
 
     if (nrow(x) == 0) {
         if (self_include) {
@@ -115,7 +116,7 @@ offspring.tbl_tree <- function(.data, .node, tiponly = FALSE, self_include = FAL
 
     sp <- .data[children %in% id,]
     if (tiponly) {
-        return(sp[sp$node < rn,])
+        return(sp[!sp$node %in% .data$parent, ])
     }
     return(sp)
 }

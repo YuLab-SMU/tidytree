@@ -3,6 +3,7 @@
 groupClade.phylo <- function(.data, .node, group_name = "group",
                              overlap = "overwrite", ...) {
     overlap <- match.arg(overlap, c("origin", "overwrite", "abandon"))
+    .check_group_name(group_name)
     n <- getNodeNum(.data)
     label_lookup <- function(lbl) {
         m <- nodeid(.data, lbl)

@@ -76,7 +76,8 @@ root.treedata <- function(phy, outgroup, node = NULL, edgelabel = TRUE, ...){
     n.tips <- Ntip(re_tree)
     
     # replace new label with old label
-    phy@phylo <- build_new_tree(tree=re_tree, node2old_new_lab=node2oldnewlab)
+    phy@phylo <- build_new_tree(tree=re_tree, node2old_new_lab=node2oldnewlab,
+                                template = tree, node_map = node_map)
 
     # update data or extraInfo function
     update_data <- function(data, node_map) {
@@ -262,17 +263,29 @@ build_new_labels <- function(tree){
     return (list(tree=tree, node2old_new_lab=old_and_new))
 }
 
-build_new_tree <- function(tree, node2old_new_lab){
-    # replace new label with old label
+build_new_tree <- function(tree, node2old_new_lab, template = NULL, node_map = NULL){
+    # replace new label with old label. Base subsetting (not dplyr::filter)
+    # preserves the tbl_tree class so as.phylo() always dispatches correctly.
     treeda <- tree %>% as_tibble()
-    treeda1 <- treeda %>%
-               dplyr::filter(.data$label %in% node2old_new_lab$new)
-    treeda2 <- treeda %>%
-               dplyr::filter(!(.data$label %in% node2old_new_lab$new))
+    in_new <- treeda$label %in% node2old_new_lab$new
+    treeda1 <- treeda[in_new, , drop = FALSE]
+    treeda2 <- treeda[!in_new, , drop = FALSE]
     # original label
-    treeda1$label <- node2old_new_lab[match(treeda1$label, node2old_new_lab$new), "old"] %>%
-                     unlist(use.names=FALSE)
+    treeda1$label <- as.character(node2old_new_lab$old[
+        match(treeda1$label, node2old_new_lab$new)])
     treeda <- rbind(treeda1, treeda2)
-    tree <- treeda[order(treeda$node),] %>% as.phylo() 
-    return (tree)
+    res <- treeda[order(treeda$node), ] %>% as.phylo()
+
+    # Preserve custom phylo attributes (e.g. groupOTU/groupClade factors),
+    # remapped onto the new node numbering. Structural attributes such as
+    # `order` are owned by ape and must not be copied.
+    if (!is.null(template) && !is.null(node_map)) {
+        for (a in setdiff(names(attributes(template)), .tidytree_reserved_phylo_attrs)) {
+            val <- attr(template, a)
+            if (length(val) != ape::Nnode(template, internal.only = FALSE)) next
+            idx <- match(seq_len(ape::Nnode(res, internal.only = FALSE)), node_map$new)
+            attr(res, a) <- val[idx]
+        }
+    }
+    return(res)
 }

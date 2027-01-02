@@ -41,9 +41,9 @@ tidynetwork <- function(nodes, edges, type = c("explicit", "split"),
     if (!all(c("from", "to") %in% names(edges)))
         stop("`edges` must contain `from` and `to` columns", call. = FALSE)
 
-    nodes$node <- as.integer(nodes$node)
-    edges$from <- as.integer(edges$from)
-    edges$to   <- as.integer(edges$to)
+    nodes$node <- .as_network_node_id(nodes$node, "node")
+    edges$from <- .as_network_node_id(edges$from, "from")
+    edges$to   <- .as_network_node_id(edges$to, "to")
 
     if (!"label" %in% names(nodes)) nodes$label <- NA_character_
     nodes$label <- as.character(nodes$label)
@@ -92,11 +92,26 @@ tidynetwork <- function(nodes, edges, type = c("explicit", "split"),
         ## non-hybrid targets are backbone edges
         edges$edge_type[is.na(edges$edge_type) & !tail_hybrid] <- "tree"
 
-        ## for hybrid targets, derive the type from gamma when it is known
-        from_gamma <- is.na(edges$edge_type) & tail_hybrid & !is.na(edges$gamma)
-        edges$edge_type[from_gamma] <- ifelse(
-            edges$gamma[from_gamma] > 0.5,
-            "hybrid_major", "hybrid_minor")
+        ## For hybrid targets, derive missing edge_type from gamma: the
+        ## incoming edge with the largest gamma is the major one. Ties (e.g.
+        ## equal-probability 0.5/0.5 reticulation) pick the first edge as
+        ## major instead of rejecting a valid network.
+        for (v in unique(edges$to[tail_hybrid])) {
+            inc <- which(edges$to == v)
+            if (all(!is.na(edges$edge_type[inc]))) next
+            major <- inc[!is.na(edges$edge_type[inc]) &
+                         edges$edge_type[inc] == "hybrid_major"]
+            if (length(major) == 0L) {
+                miss <- inc[is.na(edges$edge_type[inc])]
+                g <- edges$gamma[miss]
+                if (any(!is.na(g))) {
+                    major <- miss[which.max(g)]
+                    edges$edge_type[major] <- "hybrid_major"
+                }
+            }
+            still_na <- inc[is.na(edges$edge_type[inc])]
+            edges$edge_type[still_na] <- "hybrid_minor"
+        }
     }
 
     edges <- edges[, c("from", "to", "length", "gamma", "edge_type",
@@ -139,6 +154,9 @@ Ntip.tidynetwork <- function(phy) {
 #' @export
 #' @method Nnode tidynetwork
 Nnode.tidynetwork <- function(phy, internal.only = TRUE, ...) {
+    if (!internal.only) {
+        return(nrow(phy$nodes))
+    }
     sum(!phy$nodes$isTip)
 }
 
@@ -150,6 +168,52 @@ Nnode.tidynetwork <- function(phy, internal.only = TRUE, ...) {
 #' @export
 as.tidynetwork <- function(network, ...) {
     UseMethod("as.tidynetwork")
+}
+
+#' @export
+#' @method as.tidynetwork tidynetwork
+as.tidynetwork.tidynetwork <- function(network, ...) {
+    network
+}
+
+#' @export
+#' @method as.tidynetwork phylo
+as.tidynetwork.phylo <- function(network, type = c("explicit", "split"), ...) {
+    type <- match.arg(type)
+    tb <- as_tibble(network)
+    keep <- tb$parent != 0 & tb$parent != tb$node
+    nodes <- tibble::tibble(node = tb$node, label = tb$label)
+    edges <- tibble::tibble(from = tb$parent[keep], to = tb$node[keep])
+    if ("branch.length" %in% names(tb)) {
+        edges$length <- tb$branch.length[keep]
+    }
+    tidynetwork(nodes, edges, type = type)
+}
+
+#' @export
+#' @method as.tidynetwork tbl_tree
+as.tidynetwork.tbl_tree <- function(network, type = c("explicit", "split"), ...) {
+    as.tidynetwork(as.phylo(network), type = type)
+}
+
+#' @export
+#' @method as.tidynetwork treedata
+as.tidynetwork.treedata <- function(network, type = c("explicit", "split"), ...) {
+    as.tidynetwork(as.phylo(network), type = type)
+}
+
+#' @noRd
+.as_network_node_id <- function(x, what) {
+    if (is.factor(x)) {
+        stop("`", what, "` must be integer-valued, not a factor", call. = FALSE)
+    }
+    if (!is.numeric(x)) {
+        stop("`", what, "` must be integer-valued", call. = FALSE)
+    }
+    if (any(!is.na(x) & x != floor(x))) {
+        stop("`", what, "` must be integer-valued", call. = FALSE)
+    }
+    as.integer(x)
 }
 
 .validate_tidynetwork <- function(x) {
@@ -194,6 +258,10 @@ as.tidynetwork <- function(network, ...) {
         stop("duplicated edge(s) found", call. = FALSE)
 
     if (x$type == "explicit") {
+        if (!is.null(x$splits))
+            stop("`splits` is only valid for split networks", call. = FALSE)
+        if ("split_id" %in% names(edges))
+            stop("`split_id` is only valid for split networks", call. = FALSE)
         .validate_explicit_network(x)
     } else {
         .validate_split_network(x)
@@ -252,6 +320,12 @@ as.tidynetwork <- function(network, ...) {
         if (abs(sum(g) - 1) > 1e-6)
             stop("`gamma` of the incoming edges of hybrid node ", v,
                  " must sum to 1", call. = FALSE)
+        major_g <- g[et == "hybrid_major"]
+        minor_g <- g[et == "hybrid_minor"]
+        if (length(minor_g) > 0L && any(major_g < minor_g))
+            stop("`gamma` of the hybrid_major edge of hybrid node ", v,
+                 " must be >= the gamma of its hybrid_minor edges",
+                 call. = FALSE)
     }
 
     for (v in nodes$node[!expected_hybrid & indeg > 0L]) {
@@ -272,6 +346,14 @@ as.tidynetwork <- function(network, ...) {
     edges <- x$edges
     if (!all(edges$edge_type == "split"))
         stop("`edge_type` of a split network must be 'split'", call. = FALSE)
+    if (anyNA(nodes$isTip))
+        stop("`isTip` cannot contain missing values", call. = FALSE)
+    deg <- vapply(nodes$node, function(v) sum(edges$from == v | edges$to == v),
+                  integer(1), USE.NAMES = FALSE)
+    if (!identical(nodes$isTip, deg == 1L))
+        stop("`isTip` is inconsistent with node degrees", call. = FALSE)
+    if (anyNA(nodes$is_hybrid))
+        stop("`is_hybrid` cannot contain missing values", call. = FALSE)
     if (any(nodes$is_hybrid))
         stop("a split network cannot contain hybrid nodes", call. = FALSE)
     if (any(!is.na(edges$gamma)))
@@ -301,6 +383,10 @@ as.tidynetwork <- function(network, ...) {
         if (is.null(splits))
             stop("`split_id` requires `splits`", call. = FALSE)
         sid <- edges$split_id
+        if (is.factor(sid) || !is.numeric(sid))
+            stop("`split_id` must be an integer vector", call. = FALSE)
+        if (any(!is.na(sid) & sid != floor(sid)))
+            stop("`split_id` must be an integer vector", call. = FALSE)
         if (anyNA(sid) || any(sid < 1L | sid > length(splits)))
             stop("`split_id` must index into `splits`", call. = FALSE)
     }

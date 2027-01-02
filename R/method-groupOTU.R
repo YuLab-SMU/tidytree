@@ -6,6 +6,7 @@ gfocus <- function(phy, focus, group_name, focus_label=NULL,
     ## see https://goo.gl/VMMVhi for connect parameter
 
     overlap <- match.arg(overlap, c("origin", "overwrite", "abandon"))
+    .check_group_name(group_name)
 
     if (is.factor(focus)) {
         focus <- as.character(focus)

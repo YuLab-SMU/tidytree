@@ -36,7 +36,9 @@ drop.tip.treedata <- function(object, tip, ...){
     }
     
     trans_node_data <- old_new_node_mapping(tree, new_tree)
-    object@phylo <- build_new_tree(tree=new_tree, node2old_new_lab=old_and_new)
+    object@phylo <- build_new_tree(tree=new_tree, node2old_new_lab=old_and_new,
+                                   template = object@phylo,
+                                   node_map = trans_node_data)
 
     update_data <- function(data, trans_node_data) {
         data <- data[match(trans_node_data$old, data$node),]

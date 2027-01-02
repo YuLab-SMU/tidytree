@@ -5,6 +5,7 @@
 \alias{isTip.tbl_tree}
 \alias{isTip.phylo}
 \alias{isTip.treedata}
+\alias{isTip.tidynetwork}
 \title{isTip}
 \usage{
 isTip(.data, .node, ...)
@@ -14,6 +15,8 @@ isTip(.data, .node, ...)
 \method{isTip}{phylo}(.data, .node, ...)
 
 \method{isTip}{treedata}(.data, .node, ...)
+
+\method{isTip}{tidynetwork}(.data, .node, ...)
 }
 \arguments{
 \item{.data}{phylo, treedata or tbl_tree object}

@@ -87,29 +87,35 @@ ancestor.tbl_tree <- function(.data, .node, ...) {
 
     parent <- .data$parent
     children <- .data$node
-    n <- length(children)
 
-    pp <- vector("integer", n)
-    for (i in seq_along(children)) {
-        pp[[children[i]]] <- parent[i]
-    }
-
+    ## Walk by matching node IDs: sparse/permuted IDs and filtered tables
+    ## (where the root self-loop row is absent) must not create NA indices.
     id <- pnode
     i <- 1
-    while( i <= length(id) ) {
-        pnode <- pp[id[i]]
-        if (pnode == id[i])
-            break
+    while (i <= length(id)) {
+        idx <- match(id[i], children)
+        if (is.na(idx)) break
+        pnode <- parent[idx]
+        if (is.na(pnode) || pnode == id[i]) break
+        if (!pnode %in% children) break
         id <- c(id, pnode)
         i <- i + 1
     }
-    ## filter_(.data, ~ node %in% id)
-    .data[children %in% id,]
+    ## Deterministic order across classes and independent of .data row order:
+    ## ascending node ID, matching ancestor.phylo()/ancestor.treedata().
+    id <- sort(unique(id))
+    .data[match(id, children), , drop = FALSE]
 }
 
 #' @method ancestor phylo
 #' @export
 ancestor.phylo <- function(.data, .node, ...) {
+    if (is.character(.node)) {
+        .node <- nodeid(.data, .node)
+    }
+    if (length(.node) != 1L || is.na(.node)) {
+        stop("cannot found node...", call. = FALSE)
+    }
     root <- rootnode(.data)
     if (.node == root) {
         return(NA)
@@ -146,7 +152,7 @@ ancestor.phylo <- function(.data, .node, ...) {
         p <- pvec[p]
         res <- c(res, p)
     }
-    return(res)
+    return(sort(res))
 }
 
 #' @method ancestor treedata
@@ -199,6 +205,10 @@ MRCA.tbl_tree <- function(.data, .node1, .node2 = NULL, ...) {
     if (nrow(anc1) == 0) {
         ## .node1 is root
         return(anc1)
+    }
+    if (is.character(.node2)) {
+        m <- .data$node[.data$label == .node2]
+        if (length(m) == 1L) .node2 <- m
     }
     if (.node2 %in% anc1$node) {
         ## .node2 is the ancestor of .node1

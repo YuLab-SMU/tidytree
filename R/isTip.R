@@ -17,3 +17,10 @@ isTip.phylo <- function(.data, .node, ...) {
 #' @rdname isTip
 #' @export
 isTip.treedata <- isTip.phylo
+
+#' @method isTip tidynetwork
+#' @rdname isTip
+#' @export
+isTip.tidynetwork <- function(.data, .node, ...) {
+    .node %in% .data$nodes$node[.data$nodes$isTip]
+}

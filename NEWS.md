@@ -1,4 +1,9 @@
-# tidytree 0.5.0.003
+# tidytree 0.5.0.004
+
++ fix grouping/annotation column collision handling across `as_tibble()`, `get_tree_data()`, tidy verbs and `print()`; annotation verbs see user columns while `as_tibble()` keeps grouping attribute precedence, and reserved structural attribute names are rejected as `group_name` (2027-01-02, Sat)
++ preserve `root.edge` in `as.phylo(as_tibble())`, keep `tbl_tree` class and custom attributes when rebuilding trees in `root.treedata()` and `drop.tip.treedata()`, and avoid ghost rows for annotation columns named `parent` (2027-01-02, Sat)
++ make `offspring()`, `ancestor()`, `MRCA()` and `groupOTU.tbl_tree()` work on filtered/sparse `tbl_tree` objects, unify ancestor ordering across classes, and support `connect = TRUE`, `overlap = "abandon"` and empty inputs (2027-01-02, Sat)
++ `tidynetwork`: add `as.tidynetwork()` methods and `isTip.tidynetwork()`, honour `Nnode(internal.only = FALSE)`, accept equal-probability reticulations, validate gamma/edge_type consistency, split `isTip`/`is_hybrid` and `split_id`, and reject non-integer node ids or explicit-network split metadata (2027-01-02, Sat)
 
 + `groupClade()` now defines clades directly on parent/node edges (`Clade(v) = {v} + descendants`), fixing single-child (unary) branches and unifying `phylo`, `treedata` and `tbl_tree` behaviour; `phylo`/`treedata` methods now honour `overlap` (2026-12-28, Sun, #51, PR #53)
 + `groupClade.treedata()` no longer removes user annotation columns that share the group name; `as_tibble.treedata()` resolves the collision in favour of the grouping attribute (with a one-time message) while `get.data()` keeps the original column (2026-12-28, Sun)

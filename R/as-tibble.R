@@ -33,20 +33,64 @@ as_tibble.phylo <- function(x, ...) {
         res$branch.length[res$parent == res$node] = phylo$root.edge
 
     res <- res[order(res$node),]
-    aa <- names(attributes(phylo))
-    group <- aa[ ! aa %in% c("names", "class", "order", "reroot", "node_map")]
+    group <- .group_attr_names(phylo, nrow(res))
     if (length(group) > 0) {
         for (group_ in group) {
             ## groupOTU & groupClade
-            group_info <- attr(phylo, group_)
-            if (length(group_info) == nrow(res)) {
-                res[[group_]] <- group_info
-            }
+            res[[group_]] <- attr(phylo, group_)
         }
     }
     #class(res) <- c("tbl_tree", class(res))
     res <- add_class(res, 'tbl_tree')
     return(res)
+}
+
+## Structural attributes of a phylo object are not grouping columns.
+.tidytree_reserved_phylo_attrs <- c("names", "class", "order", "reroot", "node_map")
+
+## Fail fast when a user-supplied group_name would overwrite structural metadata.
+.check_group_name <- function(group_name) {
+    if (length(group_name) == 1L &&
+        group_name %in% .tidytree_reserved_phylo_attrs) {
+        stop("group_name '", group_name, "' is reserved for tree structure metadata",
+             call. = FALSE)
+    }
+    invisible(TRUE)
+}
+
+## Only full-length attributes are exported as grouping columns by
+## as_tibble.phylo(); scalar/metadata attributes must never be mistaken for
+## grouping columns when resolving collisions with annotation columns.
+.group_attr_names <- function(phylo, n_nodes) {
+    aa <- setdiff(names(attributes(phylo)), .tidytree_reserved_phylo_attrs)
+    aa[vapply(aa, function(a) length(attr(phylo, a)) == n_nodes, logical(1))]
+}
+
+## Resolve a collision between a grouping attribute and user annotation columns
+## before joining get_tree_data() onto the tidy view. Both the plain name and
+## the .x/.y suffixed columns (when @data and @extraInfo both carry the name)
+## are removed from the view side; get.data() keeps the untouched user columns.
+.resolve_group_annotation_conflict <- function(phylo, annotda, by = "node") {
+    if (is.null(annotda) || nrow(annotda) == 0L) return(annotda)
+    n_nodes <- ape::Nnode(phylo, internal.only = FALSE)
+    group <- .group_attr_names(phylo, n_nodes)
+    cn <- colnames(annotda)
+    suffixed <- paste0(rep(group, each = 2L), c(".x", ".y"))
+    conflict <- unique(c(intersect(group, setdiff(cn, by)),
+                         intersect(suffixed, cn)))
+    if (length(conflict) > 0) {
+        rlang::inform(
+            c("Grouping column(s) in the tidy view come from the tree attribute:",
+              paste0("  ", paste(conflict, collapse = ", ")),
+              "The identically named column(s) in @data/@extraInfo are kept;",
+              "access them with get.data()."),
+            .frequency = "once",
+            .frequency_id = paste0("tidytree-group-conflict-",
+                                   paste(conflict, collapse = "-"))
+        )
+        annotda <- annotda[, setdiff(cn, conflict), drop = FALSE]
+    }
+    annotda
 }
 
 
@@ -59,31 +103,17 @@ as_tibble.treedata <- function(x, ...) {
     if (nrow(tree_anno) > 0) {
         by <- "node"
         tree_anno$node <- as.integer(tree_anno$node)
+        ## `parent` is a structural column of the tree view: joining on it
+        ## creates ghost rows when annotations store NA for internal/root nodes.
+        ## Keep the annotation under a distinct name instead.
         if ("parent" %in% colnames(tree_anno)) {
-            by <- c(by, "parent")
-            tree_anno$parent <- as.integer(tree_anno$parent)
+            new_nm <- "parent.anno"
+            while (new_nm %in% colnames(tree_anno)) new_nm <- paste0(new_nm, "1")
+            colnames(tree_anno)[colnames(tree_anno) == "parent"] <- new_nm
         }
         ## A group attribute (from groupOTU/groupClade) takes precedence over
-        ## an identically named column in @data/@extraInfo. Drop it from the
-        ## annotation side so full_join() never produces `<name>.x`/`<name>.y`
-        ## while get.data() still exposes the user's original column.
-        aa <- names(attributes(x@phylo))
-        group <- aa[!aa %in% c("names", "class", "order", "reroot", "node_map")]
-        conflict <- intersect(group, colnames(tree_anno))
-        conflict <- conflict[!conflict %in% by]
-        if (length(conflict) > 0) {
-            rlang::inform(
-                c("Grouping column(s) in the tidy view come from the tree attribute:",
-                  paste0("  ", paste(conflict, collapse = ", ")),
-                  "The identically named column(s) in @data/@extraInfo are kept;",
-                  "access them with get.data()."),
-                .frequency = "once",
-                .frequency_id = paste0("tidytree-group-conflict-",
-                                       paste(conflict, collapse = "-"))
-            )
-            tree_anno <- tree_anno[, setdiff(colnames(tree_anno), conflict),
-                                   drop = FALSE]
-        }
+        ## an identically named column in @data/@extraInfo.
+        tree_anno <- .resolve_group_annotation_conflict(x@phylo, tree_anno, by = by)
         res <- full_join(res, tree_anno, by = by,
                          suffix = c("", ".anno"))
     }

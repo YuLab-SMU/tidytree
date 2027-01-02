@@ -45,6 +45,18 @@ as.phylo.tbl_tree <- function(x, ...) {
     }
     phylo$Nnode <- sum(!x[, "isTip"])
     class(phylo) <- "phylo"
+
+    ## as_tibble.phylo() stores root.edge in the root row's branch.length;
+    ## restore it so phylo -> as_tibble -> as.phylo round-trips faithfully.
+    root_row <- which(x$parent == x$node)
+    if (length(root_row) == 1L && !is.null(x[["branch.length"]]) &&
+        !is.na(x$branch.length[root_row])) {
+        root_edge <- x$branch.length[root_row]
+        if (identical(bl_scale, "hclust_height")) {
+            root_edge <- root_edge / 2
+        }
+        phylo$root.edge <- root_edge
+    }
     return(phylo)
 }
 

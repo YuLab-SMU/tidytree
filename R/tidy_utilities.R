@@ -6,9 +6,11 @@
 .extract_annotda.treedata <- function(x){
     if (inherits(x, "treedata")){
        annotda <- get_tree_data(x)
+       phy <- x@phylo
        x <- x@phylo
     }else{
        annotda <- NULL
+       phy <- x
     }
     trdf <- x %>% 
             as_tibble() %>% 
@@ -16,7 +18,18 @@
             drop_class(name="tbl_tree")
 
     if (!any(is.null(annotda) || nrow(annotda)==0)){
-        annotda <- trdf %>% 
+        ## In the annotation/tidy-verb view, user annotation columns win over
+        ## an identically named grouping attribute column; otherwise a column
+        ## in @data/@extraInfo would be shadowed by the grouping column.
+        group <- .group_attr_names(phy, ape::Nnode(phy, internal.only = FALSE))
+        cn <- colnames(annotda)
+        conflict <- group[group %in% cn |
+                          paste0(group, ".x") %in% cn |
+                          paste0(group, ".y") %in% cn]
+        if (length(conflict) > 0) {
+            trdf <- trdf[, setdiff(colnames(trdf), conflict), drop = FALSE]
+        }
+        annotda <- trdf %>%
                    dplyr::left_join(annotda, by="node")
     }else{
         annotda <- trdf
@@ -29,23 +42,55 @@
     if (inherits(td, "phylo")){
         td <- treedata(phylo=td)
     }
-    data.nm <- get.fields.data(td)
-    extra.nm <- get.fields.extraInfo(td) 
-    data.nm <- intersect(data.nm, colnames(da))
-    if (!is.null(type) && type == "extra"){
-        clnm <- colnames(da)[!colnames(da) %in% c("label", "isTip", data.nm)]
-        extra.nm <- union(extra.nm, clnm)
-        dat <- da
-    }else{
-        extra.nm <- intersect(extra.nm, colnames(da))
+    group_cols <- .group_attr_names(td@phylo, ape::Nnode(td@phylo, internal.only = FALSE))
+    data_group <- intersect(group_cols, colnames(td@data))
+    extra_group <- intersect(group_cols, colnames(td@extraInfo))
+    both_group <- intersect(data_group, extra_group)
+    group_suffix <- if (length(both_group))
+        as.vector(rbind(paste0(both_group, ".x"), paste0(both_group, ".y"))) else
+        character(0)
+    ## A grouping attribute with no annotation counterpart is view-only and
+    ## must not be written back into @data/@extraInfo.
+    pure_group <- setdiff(group_cols, union(data_group, extra_group))
+
+    src <- if (!is.null(type) && type == "extra") da else dat
+    src_data <- src
+    src_extra <- src
+    ## When both @data and @extraInfo hold the same name, get_tree_data()
+    ## suffixes them as `.x` (data) and `.y` (extraInfo): map them back so
+    ## edits to either slot persist.
+    for (g in both_group) {
+        if (paste0(g, ".x") %in% colnames(src))
+            src_data[[g]] <- src[[paste0(g, ".x")]]
+        if (paste0(g, ".y") %in% colnames(src))
+            src_extra[[g]] <- src[[paste0(g, ".y")]]
     }
+    ## Respect selections applied to `da` (e.g. select(-col)); map suffixed
+    ## both-slot group columns back to their original names first.
+    available <- function(nm, suffix, cols) {
+        vapply(nm, function(x) {
+            x %in% cols || (x %in% both_group && paste0(x, suffix) %in% cols)
+        }, logical(1))
+    }
+    data.nm <- get.fields.data(td)
+    extra.nm <- get.fields.extraInfo(td)
+    data.nm <- data.nm[available(data.nm, ".x", colnames(da))]
+    extra.nm <- extra.nm[available(extra.nm, ".y", colnames(da))]
+    data.nm <- intersect(setdiff(data.nm, pure_group), colnames(src_data))
+    if (!is.null(type) && type == "extra"){
+        clnm <- colnames(da)[!colnames(da) %in%
+                             c("node", "label", "isTip", data.nm, pure_group,
+                               group_suffix)]
+        extra.nm <- union(extra.nm, clnm)
+    }
+    extra.nm <- intersect(setdiff(extra.nm, pure_group), colnames(src_extra))
     if (length(data.nm)>0){
-        td@data <- dat %>% select(c("node", data.nm))
+        td@data <- src_data[, unique(c("node", data.nm)), drop = FALSE]
     }else{
         td@data <- tibble()
     }
     if (length(extra.nm)>0){
-        td@extraInfo <- dat %>% select(c("node", extra.nm))
+        td@extraInfo <- src_extra[, unique(c("node", extra.nm)), drop = FALSE]
     }else{
         td@extraInfo <- tibble()
     }
