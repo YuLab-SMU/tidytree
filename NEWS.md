@@ -1,4 +1,6 @@
-# tidytree 0.5.0.004
+# tidytree 0.5.0.005
+
++ document how tree grouping and user annotations interact during conversion and pruning (2027-01-02, Sat)
 
 + fix grouping/annotation column collision handling across `as_tibble()`, `get_tree_data()`, tidy verbs and `print()`; annotation verbs see user columns while `as_tibble()` keeps grouping attribute precedence, and reserved structural attribute names are rejected as `group_name` (2027-01-02, Sat)
 + preserve `root.edge` in `as.phylo(as_tibble())`, keep `tbl_tree` class and custom attributes when rebuilding trees in `root.treedata()` and `drop.tip.treedata()`, and avoid ghost rows for annotation columns named `parent` (2027-01-02, Sat)
