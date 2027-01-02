@@ -131,3 +131,30 @@ test_that("rename for treedata", {
                    rename(Group=GT, BW=BMW)
     )
 })
+
+test_that("unnest for tbl_tree flattens list-columns into tbl_df", {
+    tr <- ape::rtree(4)
+    tb <- as_tibble(tr)
+    tb$vals <- list(c(1, 2), 3, c(4, 5), 6, 7, 8, 9)
+    out1 <- NULL
+    expect_output(
+        out1 <- unnest(tb, vals),
+        "A tbl_df is returned for independent data analysis"
+    )
+    expect_s3_class(out1, "tbl_df")
+    expect_false(inherits(out1, "tbl_tree"))
+    expect_equal(out1$node, c(1, 1, 2, 3, 3, 4, 5, 6, 7))
+    expect_equal(out1$vals, c(1, 2, 3, 4, 5, 6, 7, 8, 9))
+
+    tb2 <- as_tibble(tr)
+    tb2$ann <- lapply(1:7, function(i) tibble::tibble(v = c(i, i + 10)))
+    out2 <- NULL
+    expect_output(
+        out2 <- unnest(tb2, ann),
+        "A tbl_df is returned for independent data analysis"
+    )
+    expect_s3_class(out2, "tbl_df")
+    expect_false(inherits(out2, "tbl_tree"))
+    expect_equal(nrow(out2), 14)
+    expect_true("v" %in% colnames(out2))
+})

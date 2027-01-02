@@ -1,3 +1,7 @@
+# tidytree 0.5.0.010
+
++ add `unnest.tbl_tree()` to flatten list-columns into a `tbl_df` for independent analysis (2027-01-02, Sat)
+
 # tidytree 0.5.0.009
 
 + add an isolated-library compatibility check for grouping across treeio, treelayout, ggtree, ggtreeExtra and MicrobiotaProcess (2027-01-02, Sat)
