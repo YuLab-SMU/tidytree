@@ -68,8 +68,9 @@ root.treedata <- function(phy, outgroup, node = NULL, edgelabel = TRUE, ...){
     res <- build_new_labels(tree=phy)
     tree <- res$tree
     node2oldnewlab <- res$node2old_new_lab
-    # reroot tree
-    re_tree <- root(tree, outgroup = outgroup, node = node,
+    # reroot tree; call ape::root.phylo directly so this does not dispatch
+    # back into root.phylo() (which would repeat the label dance below)
+    re_tree <- ape::root.phylo(tree, outgroup = outgroup, node = node,
                  edgelabel = edgelabel, ...)
     
     node_map <- old_new_node_mapping(tree, re_tree)
@@ -101,6 +102,45 @@ root.treedata <- function(phy, outgroup, node = NULL, edgelabel = TRUE, ...){
     }
 
     return(phy)
+}
+
+
+#' re-root a phylo tree
+#'
+#' Grouped `phylo` objects keep their grouping variables: labels are renamed
+#' positionally, the tree is rerooted, labels are restored, and node-length
+#' attributes (including the `.tidytree_groups` store and its mirrors) are
+#' remapped onto the new node numbering. Ungrouped trees delegate to
+#' `ape::root.phylo()` unchanged.
+#'
+#' @title root
+#' @rdname root-method
+#' @param phy tree object
+#' @param outgroup a vector of mode numeric or character specifying the new outgroup
+#' @param node node to reroot
+#' @param edgelabel a logical value specifying whether to treat node labels as
+#' edge labels and thus eventually switching them so that they are associated
+#' with the correct edges.
+#' @param ... additional parameters passed to ape::root.phylo
+#' @return rerooted phylo
+#' @method root phylo
+#' @export
+root.phylo <- function(phy, outgroup, node = NULL, edgelabel = TRUE, ...) {
+    if (length(.phylo_group_names(phy)) == 0L) {
+        return(ape::root.phylo(phy, outgroup = outgroup, node = node,
+                               edgelabel = edgelabel, ...))
+    }
+    if (!missing(outgroup) && is.character(outgroup)) {
+        outgroup <- match(outgroup, phy$tip.label)
+    }
+    res <- build_new_labels(tree = phy)
+    tree <- res$tree
+    node2oldnewlab <- res$node2old_new_lab
+    re_tree <- ape::root.phylo(tree, outgroup = outgroup, node = node,
+                 edgelabel = edgelabel, ...)
+    node_map <- old_new_node_mapping(tree, re_tree)
+    build_new_tree(tree = re_tree, node2old_new_lab = node2oldnewlab,
+                   template = phy, node_map = node_map)
 }
 
 
@@ -286,7 +326,10 @@ build_new_tree <- function(tree, node2old_new_lab, template = NULL, node_map = N
         idx <- match(seq_len(new_n), node_map$new)
         old_idx <- node_map$old[idx]
         remap <- function(val) {
-            out <- rep(NA, new_n)
+            ## subset with NA indices keeps the type and class of `val`
+            ## (factor levels included); rep(NA, ...) would coerce factors
+            ## to their integer codes and corrupt the group mirror.
+            out <- val[rep(NA_integer_, new_n)]
             ok <- !is.na(idx)
             out[ok] <- val[old_idx[ok]]
             out

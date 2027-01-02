@@ -184,10 +184,56 @@ as_tibble.treedata <- function(x, ...) {
     return(res)
 }
 
+## Annotation tables (@data/@extraInfo) are keyed by `node`. Tables built by
+## hand may instead carry a `label` column matching tip.label/node.label;
+## resolve those to node ids so the tidy view can still join them. Tables
+## with neither column get a readable error instead of a vctrs recycle
+## failure. Returns the table with an integer `node` column.
+.tidytree_key_annotation <- function(x, d, slot = "data") {
+    if (!is.data.frame(d) || nrow(d) == 0L) return(d)
+    if ("node" %in% colnames(d)) {
+        d$node <- as.integer(d$node)
+        return(d)
+    }
+    phy <- if (inherits(x, "treedata")) x@phylo else x
+    if (is.null(phy) || !("label" %in% colnames(d))) {
+        stop("the `", slot, "` table has no `node` column and no `label` ",
+             "column to match nodes by; add a `node` column", call. = FALSE)
+    }
+    n <- ape::Nnode(phy, internal.only = FALSE)
+    ntip <- ape::Ntip(phy)
+    labs <- rep(NA_character_, n)
+    labs[seq_len(ntip)] <- as.character(phy$tip.label)
+    nl <- phy$node.label
+    if (length(nl) > 0L) {
+        internal <- seq.int(ntip + 1L, n)
+        k <- seq_len(min(length(nl), length(internal)))
+        labs[internal[k]] <- as.character(nl[k])
+    }
+    ids <- match(as.character(d$label), labs)
+    if (all(is.na(ids))) {
+        stop("none of the `label` values in the `", slot, "` table match ",
+             "tree nodes; add a `node` column instead", call. = FALSE)
+    }
+    if (any(is.na(ids))) {
+        rlang::warn("some `label` values in the `", slot,
+                    "` table did not match tree nodes and were dropped",
+                    .frequency = "once",
+                    .frequency_id = paste0("tidytree-annotation-label-unmatched-",
+                                           slot))
+    }
+    keep <- !is.na(ids)
+    d <- d[keep, , drop = FALSE]
+    d$node <- ids[keep]
+    d
+}
+
 .build_annotation_view <- function(x, occupied) {
     d <- x@data
     e <- x@extraInfo
     empty_meta <- .tidytree_empty_annotation_meta()
+    d <- .tidytree_key_annotation(x, d, "data")
+    e <- .tidytree_key_annotation(x, e, "extraInfo")
     d_has <- is.data.frame(d) && nrow(d) > 0L
     e_has <- is.data.frame(e) && nrow(e) > 0L
     if (!d_has && !e_has) {
@@ -195,8 +241,6 @@ as_tibble.treedata <- function(x, ...) {
     }
     d0 <- d
     e0 <- e
-    if (d_has) d0$node <- as.integer(d0$node)
-    if (e_has) e0$node <- as.integer(e0$node)
     dn <- if (d_has) setdiff(colnames(d0), "node") else character(0)
     en <- if (e_has) setdiff(colnames(e0), "node") else character(0)
 
@@ -294,8 +338,9 @@ as_tibble.treedata <- function(x, ...) {
 #' @export
 #' @author guangchuang yu
 get_tree_data <- function(tree_object) {
-    tree_anno <- tree_object@data
-    extraInfo <- tree_object@extraInfo
+    tree_anno <- .tidytree_key_annotation(tree_object, tree_object@data, "data")
+    extraInfo <- .tidytree_key_annotation(tree_object, tree_object@extraInfo,
+                                          "extraInfo")
 
     if (nrow(tree_anno)==0 && nrow(extraInfo)==0){
         return(NULL)

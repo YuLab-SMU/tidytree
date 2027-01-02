@@ -2,9 +2,12 @@
 % Please edit documentation in R/method-reroot.R
 \name{root.treedata}
 \alias{root.treedata}
+\alias{root.phylo}
 \title{root}
 \usage{
 \method{root}{treedata}(phy, outgroup, node = NULL, edgelabel = TRUE, ...)
+
+\method{root}{phylo}(phy, outgroup, node = NULL, edgelabel = TRUE, ...)
 }
 \arguments{
 \item{phy}{tree object}
@@ -21,7 +24,18 @@ with the correct edges.}
 }
 \value{
 rerooted treedata
+
+rerooted phylo
 }
 \description{
 re-root a tree
+
+re-root a phylo tree
+}
+\details{
+Grouped \code{phylo} objects keep their grouping variables: labels are renamed
+positionally, the tree is rerooted, labels are restored, and node-length
+attributes (including the \code{.tidytree_groups} store and its mirrors) are
+remapped onto the new node numbering. Ungrouped trees delegate to
+\code{ape::root.phylo()} unchanged.
 }
