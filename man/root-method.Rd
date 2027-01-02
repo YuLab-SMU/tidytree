@@ -7,7 +7,7 @@
 \usage{
 \method{root}{treedata}(phy, outgroup, node = NULL, edgelabel = TRUE, ...)
 
-\method{root}{phylo}(phy, outgroup, node = NULL, edgelabel = TRUE, ...)
+\method{root}{phylo}(phy, outgroup, node = NULL, edgelabel = FALSE, ...)
 }
 \arguments{
 \item{phy}{tree object}

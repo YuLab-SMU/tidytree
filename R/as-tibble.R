@@ -216,8 +216,8 @@ as_tibble.treedata <- function(x, ...) {
              "tree nodes; add a `node` column instead", call. = FALSE)
     }
     if (any(is.na(ids))) {
-        rlang::warn("some `label` values in the `", slot,
-                    "` table did not match tree nodes and were dropped",
+        rlang::warn(paste0("some `label` values in the `", slot,
+                    "` table did not match tree nodes and were dropped"),
                     .frequency = "once",
                     .frequency_id = paste0("tidytree-annotation-label-unmatched-",
                                            slot))

@@ -58,6 +58,9 @@ old_new_node_mapping <- function(oldtree, newtree){
 root.treedata <- function(phy, outgroup, node = NULL, edgelabel = TRUE, ...){
     if (!missing(outgroup) && is.character(outgroup)){
         outgroup <- match(outgroup, phy@phylo$tip.label)
+        if (anyNA(outgroup)) {
+            stop("specified outgroup not in labels of the tree", call. = FALSE)
+        }
     }
     if (!edgelabel){
     ## warning message
@@ -128,13 +131,24 @@ root.treedata <- function(phy, outgroup, node = NULL, edgelabel = TRUE, ...){
 #' @return rerooted phylo
 #' @method root phylo
 #' @export
-root.phylo <- function(phy, outgroup, node = NULL, edgelabel = TRUE, ...) {
+root.phylo <- function(phy, outgroup, node = NULL, edgelabel = FALSE, ...) {
     if (length(.phylo_group_names(phy)) == 0L) {
+        ## Delegate unchanged: `ape::root.phylo()` defaults to
+        ## edgelabel = FALSE, so only pass it when the caller supplied it.
+        if (missing(edgelabel)) {
+            return(ape::root.phylo(phy, outgroup = outgroup, node = node, ...))
+        }
         return(ape::root.phylo(phy, outgroup = outgroup, node = node,
                                edgelabel = edgelabel, ...))
     }
+    ## The label dance below maps node labels back through edges, so grouped
+    ## trees keep the historical edgelabel = TRUE default.
+    edgelabel <- if (missing(edgelabel)) TRUE else edgelabel
     if (!missing(outgroup) && is.character(outgroup)) {
         outgroup <- match(outgroup, phy$tip.label)
+        if (anyNA(outgroup)) {
+            stop("specified outgroup not in labels of the tree", call. = FALSE)
+        }
     }
     res <- build_new_labels(tree = phy)
     tree <- res$tree
@@ -293,7 +307,10 @@ root.phylo <- function(phy, outgroup, node = NULL, edgelabel = TRUE, ...) {
 ## }
 
 build_new_labels <- function(tree){
-    node2label_old <- tree %>% as_tibble() %>% dplyr::select(c("node", "label")) 
+    ## Base column subsetting on a plain data.frame avoids dplyr::select.tbl_tree
+    ## (which validates the tbl_tree and prints "invalid tbl_tree object" for
+    ## this deliberately two-column scratch table).
+    node2label_old <- as.data.frame(as_tibble(tree))[, c("node", "label")]
     if (inherits(tree, "treedata")){
         tree <- tree@phylo
     }
@@ -309,7 +326,7 @@ build_new_labels <- function(tree){
     attr(tree, ".tidytree_group_cols") <- NULL
     tree$tip.label <- paste0("t", seq_len(Ntip(tree)))
     tree$node.label <- paste0("n", seq_len(Nnode(tree)))
-    node2label_new <- tree %>% as_tibble() %>% dplyr::select(c("node", "label")) 
+    node2label_new <- as.data.frame(as_tibble(tree))[, c("node", "label")]
     old_and_new <- node2label_old %>% 
                    dplyr::inner_join(node2label_new, by="node") %>%
                    dplyr::rename(old="label.x", new="label.y") 
@@ -328,6 +345,26 @@ build_new_tree <- function(tree, node2old_new_lab, template = NULL, node_map = N
         match(treeda1$label, node2old_new_lab$new)])
     treeda <- rbind(treeda1, treeda2)
     res <- treeda[order(treeda$node), ] %>% as.phylo()
+
+    ## as.phylo() rebuilds the edge matrix in canonical row order and drops
+    ## phylo components it does not know about. Restore ape's own edge order,
+    ## structural attributes and extra components (e.g. edge.label,
+    ## root.edge, order) from the pruned/rerooted tree so the grouped path
+    ## behaves like the ungrouped ape path. Node numbering is unchanged by
+    ## the label restoration above.
+    if (!is.null(tree$edge) && nrow(res$edge) == nrow(tree$edge) &&
+        identical(sort(unique(as.vector(res$edge))),
+                  sort(unique(as.vector(tree$edge))))) {
+        res$edge <- tree$edge
+        res$edge.length <- tree$edge.length
+    }
+    for (nm in setdiff(names(tree), names(res))) {
+        if (nm %in% c("tip.label", "node.label", "Nnode")) next
+        res[[nm]] <- tree[[nm]]
+    }
+    for (a in setdiff(names(attributes(tree)), names(attributes(res)))) {
+        attr(res, a) <- attr(tree, a)
+    }
 
     # Preserve custom phylo attributes (e.g. groupOTU/groupClade factors),
     # remapped onto the new node numbering. Structural attributes such as

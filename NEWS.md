@@ -1,4 +1,8 @@
-# tidytree 0.5.0.011
+# tidytree 0.5.0.012
+
++ `root()` on ungrouped `phylo` objects again delegates to `ape::root.phylo()` with ape's `edgelabel = FALSE` default; grouped trees keep the label-dance default, and an outgroup label not present in the tree now reports the same readable error as ape (2027-01-03, Sun)
++ resolve annotation tables keyed by `label` without erroring once and silently dropping unmatched rows afterwards: the `rlang::warn()` for unmatched labels now passes a single message (2027-01-03, Sun)
++ grouped `drop.tip()`/`keep.tip()`/`root()` now preserve `edge.label`, `root.edge` and ape's `order` attribute, keep ape's edge row order, and dropping no tips is a true no-op; `object =` is no longer a valid first argument (now `phy`, matching the ape generic) (2027-01-03, Sun)
 
 + `drop.tip()`/`keep.tip()` are now re-exports of the `ape` generics with S3 methods for `phylo`/`treedata` instead of tidytree-specific S4 generics, so grouped trees keep their grouping variables regardless of whether `ape` is attached after `tidytree`; `ape::drop.tip()`/`ape::keep.tip()` and `multiPhylo` inputs now dispatch correctly as well (2027-01-02, Sat)
 + `drop.tip()`/`keep.tip()` on grouped `phylo` objects and `root()` on grouped `phylo`/`treedata` objects now preserve grouping variables: node-length attributes (the `.tidytree_groups` store and its mirrors) are remapped onto the new node numbering instead of being dropped or left at stale positions (2027-01-02, Sat)

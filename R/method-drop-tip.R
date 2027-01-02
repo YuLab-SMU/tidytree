@@ -4,7 +4,9 @@
 ##' ([ape::drop.tip()], [ape::keep.tip()]); tidytree registers S3 methods for
 ##' `phylo` and `treedata` objects on those generics. Trees carrying tidytree
 ##' grouping variables keep them through the operation; ungrouped objects
-##' delegate to the original ape methods unchanged.
+##' delegate to the original ape methods unchanged. Following the `ape`
+##' generic, the first argument is named `phy`; the old `object =` form used
+##' by the former tidytree S4 generics is no longer supported.
 ##'
 ##' @title drop.tip and keep.tip methods
 ##' @rdname drop.tip-methods
@@ -36,6 +38,10 @@ drop.tip.treedata <- function(phy, tip, ...){
     if(is.character(tip)){
         tip <- old_and_new[old_and_new$old %in% tip, "new"] %>% unlist(use.names=FALSE)
     }
+    ## No tips to drop: ape::drop.tip() returns its input unchanged. Return
+    ## the treedata as-is instead of rebuilding it (which would renumber
+    ## nodes, reorder edges and lose phylo attributes).
+    if (length(tip) == 0L) return(phy)
     params$phy <- tree
     params$tip <- tip
     new_tree <- do.call(ape::drop.tip, params)
@@ -81,6 +87,7 @@ drop.tip.treedata <- function(phy, tip, ...){
     if(is.character(tip)){
         tip <- old_and_new[old_and_new$old %in% tip, "new"] %>% unlist(use.names=FALSE)
     }
+    if (length(tip) == 0L) return(object)
     params$phy <- tree
     params$tip <- tip
     new_tree <- do.call(ape::drop.tip, params)

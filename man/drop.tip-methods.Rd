@@ -34,7 +34,9 @@ drop.tip and keep.tip methods
 (\code{\link[ape:drop.tip]{ape::drop.tip()}}, \code{\link[ape:keep.tip]{ape::keep.tip()}}); tidytree registers S3 methods for
 \code{phylo} and \code{treedata} objects on those generics. Trees carrying tidytree
 grouping variables keep them through the operation; ungrouped objects
-delegate to the original ape methods unchanged.
+delegate to the original ape methods unchanged. Following the \code{ape}
+generic, the first argument is named \code{phy}; the old \verb{object =} form used
+by the former tidytree S4 generics is no longer supported.
 }
 \examples{
 library(tidytree)
