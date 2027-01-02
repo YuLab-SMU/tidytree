@@ -198,29 +198,6 @@ nodelab <- function(tree, id) {
     UseMethod("nodelab")
 }
 
-#' @docType methods
-#' @name drop.tip
-#' @rdname drop.tip-methods
-#' @title drop.tip method
-#' @param object A treedata or phylo object
-#' @param tip a vector of mode numeric or character specifying the tips to delete
-#' @param ... additional parameters
-#' @return updated object
-#' @export
-setGeneric (
-    name = "drop.tip",
-    def = function( object, tip, ... )
-        standardGeneric("drop.tip")
-)
-
-#' @rdname drop.tip-methods
-#' @export
-setGeneric(
-    name = 'keep.tip',
-    def = function(object, tip, ...)
-        standardGeneric('keep.tip')
-)
-
 #' whether the node is a tip
 #'
 #'

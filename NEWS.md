@@ -1,5 +1,6 @@
-# tidytree 0.5.0.010
+# tidytree 0.5.0.011
 
++ `drop.tip()`/`keep.tip()` are now re-exports of the `ape` generics with S3 methods for `phylo`/`treedata` instead of tidytree-specific S4 generics, so grouped trees keep their grouping variables regardless of whether `ape` is attached after `tidytree`; `ape::drop.tip()`/`ape::keep.tip()` and `multiPhylo` inputs now dispatch correctly as well (2027-01-02, Sat)
 + `drop.tip()`/`keep.tip()` on grouped `phylo` objects and `root()` on grouped `phylo`/`treedata` objects now preserve grouping variables: node-length attributes (the `.tidytree_groups` store and its mirrors) are remapped onto the new node numbering instead of being dropped or left at stale positions (2027-01-02, Sat)
 + `as_tibble.treedata()`/`get_tree_data()` resolve annotation tables that carry `label` but no `node` column against `tip.label`/`node.label`, and report a readable error when neither key is present (2027-01-02, Sat)
 + `select.ggtree()`/`filter.ggtree()` moved to ggtree, which owns the `ggtree` class; tidytree no longer registers methods for a class it does not define (2027-01-02, Sat)

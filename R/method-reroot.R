@@ -76,9 +76,12 @@ root.treedata <- function(phy, outgroup, node = NULL, edgelabel = TRUE, ...){
     node_map <- old_new_node_mapping(tree, re_tree)
     n.tips <- Ntip(re_tree)
     
-    # replace new label with old label
+    # replace new label with old label; template must be the original phylo
+    # (phy@phylo), not the scratch `tree` — build_new_labels() strips the
+    # grouping attributes from the scratch copy, and they are restored here
+    # by remapping them from the template.
     phy@phylo <- build_new_tree(tree=re_tree, node2old_new_lab=node2oldnewlab,
-                                template = tree, node_map = node_map)
+                                template = phy@phylo, node_map = node_map)
 
     # update data or extraInfo function
     update_data <- function(data, node_map) {
@@ -294,6 +297,16 @@ build_new_labels <- function(tree){
     if (inherits(tree, "treedata")){
         tree <- tree@phylo
     }
+    ## The renamed tree is a scratch copy for ape::drop.tip/root.phylo; it
+    ## must not carry the grouping model, or the generic drop.tip/root calls
+    ## downstream would re-enter the grouped dance. Groups are restored from
+    ## `template` by build_new_tree() afterwards.
+    for (g in .phylo_group_names(tree)) {
+        attr(tree, g) <- NULL
+    }
+    attr(tree, ".tidytree_groups") <- NULL
+    attr(tree, ".tidytree_group_mirrors") <- NULL
+    attr(tree, ".tidytree_group_cols") <- NULL
     tree$tip.label <- paste0("t", seq_len(Ntip(tree)))
     tree$node.label <- paste0("n", seq_len(Nnode(tree)))
     node2label_new <- tree %>% as_tibble() %>% dplyr::select(c("node", "label")) 

@@ -27,6 +27,14 @@ ape::is.rooted
 #' @export
 ape::root
 
+#' @importFrom ape drop.tip
+#' @export
+ape::drop.tip
+
+#' @importFrom ape keep.tip
+#' @export
+ape::keep.tip
+
 #' @method is.rooted treedata
 #' @importFrom ape is.rooted
 #' @export

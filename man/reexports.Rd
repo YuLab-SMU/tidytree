@@ -10,6 +10,8 @@
 \alias{Ntip}
 \alias{is.rooted}
 \alias{root}
+\alias{drop.tip}
+\alias{keep.tip}
 \alias{\%>\%}
 \alias{\%<>\%}
 \alias{as_tibble}
@@ -34,7 +36,7 @@ These objects are imported from other packages. Follow the links
 below to see their documentation.
 
 \describe{
-  \item{ape}{\code{\link[ape:as.phylo]{as.phylo()}}, \code{\link[ape:as.phylo]{as.phylo()}}, \code{\link[ape:is.rooted]{is.rooted()}}, \code{\link[ape:Nnode]{Nnode()}}, \code{\link[ape:Ntip]{Ntip()}}, \code{\link[ape:read.tree]{read.tree()}}, \code{\link[ape:root]{root()}}, \code{\link[ape:rtree]{rtree()}}}
+  \item{ape}{\code{\link[ape:as.phylo]{as.phylo()}}, \code{\link[ape:as.phylo]{as.phylo()}}, \code{\link[ape:drop.tip]{drop.tip()}}, \code{\link[ape:is.rooted]{is.rooted()}}, \code{\link[ape:keep.tip]{keep.tip()}}, \code{\link[ape:Nnode]{Nnode()}}, \code{\link[ape:Ntip]{Ntip()}}, \code{\link[ape:read.tree]{read.tree()}}, \code{\link[ape:root]{root()}}, \code{\link[ape:rtree]{rtree()}}}
 
   \item{dplyr}{\code{\link[dplyr:arrange]{arrange()}}, \code{\link[dplyr:filter]{filter()}}, \code{\link[dplyr:full_join]{full_join()}}, \code{\link[dplyr:left_join]{left_join()}}, \code{\link[dplyr:mutate]{mutate()}}, \code{\link[dplyr:pull]{pull()}}, \code{\link[dplyr:rename]{rename()}}, \code{\link[dplyr:rename]{rename()}}, \code{\link[dplyr:select]{select()}}, \code{\link[dplyr:summarise]{summarise()}}, \code{\link[dplyr:summarize]{summarize()}}, \code{\link[dplyr:transmute]{transmute()}}}
 

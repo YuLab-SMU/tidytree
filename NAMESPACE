@@ -36,6 +36,8 @@ S3method(as_tibble,treedata)
 S3method(child,phylo)
 S3method(child,tbl_tree)
 S3method(child,treedata)
+S3method(drop.tip,phylo)
+S3method(drop.tip,treedata)
 S3method(filter,tbl_tree)
 S3method(filter,treedata)
 S3method(full_join,phylo)
@@ -54,6 +56,8 @@ S3method(isTip,phylo)
 S3method(isTip,tbl_tree)
 S3method(isTip,tidynetwork)
 S3method(isTip,treedata)
+S3method(keep.tip,phylo)
+S3method(keep.tip,treedata)
 S3method(left_join,phylo)
 S3method(left_join,tbl_tree)
 S3method(left_join,treedata)
@@ -157,18 +161,18 @@ export(tree_subset)
 export(treedata)
 export(unnest)
 exportClasses(treedata)
-exportMethods(drop.tip)
 exportMethods(get.data)
 exportMethods(get.fields)
 exportMethods(get.treetext)
-exportMethods(keep.tip)
 exportMethods(show)
 importFrom(ape,
   Nnode,
   Ntip,
   as.DNAbin,
   as.phylo,
+  drop.tip,
   is.rooted,
+  keep.tip,
   print.phylo,
   read.tree,
   root,
