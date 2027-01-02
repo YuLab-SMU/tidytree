@@ -5,7 +5,8 @@ groupOTU.tbl_tree <- function(.data, .node,
                               group_name = "group",
                               ...) {
     valid.tbl_tree(.data)
-    .data[[group_name]] <- NULL
+    .check_group_name(group_name)
+    .data <- .prepare_tbl_group_col(.data, group_name)
     if ( is(.node, "list") ) {
         for (i in seq_along(.node)) {
             .data <- .groupOTU.tbl_tree_item(.data, .node[[i]],
@@ -33,7 +34,7 @@ groupOTU.tbl_tree <- function(.data, .node,
         }
     }
     .data[[group_name]] <- factor(gv)
-    return(.data)
+    .record_tbl_group_col(.data, group_name)
 }
 
 ## Root node ID for tbl_tree, including filtered/sparse tables whose root

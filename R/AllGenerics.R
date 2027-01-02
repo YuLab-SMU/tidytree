@@ -50,6 +50,7 @@ setGeneric("get.data", function(object, ...) standardGeneric("get.data"))
 #' @author Guangchuang Yu
 #' @export
 groupOTU <- function(.data, .node, group_name = 'group', ...) {
+    .check_group_name(group_name)
     UseMethod("groupOTU")
 }
 
@@ -65,6 +66,7 @@ groupOTU <- function(.data, .node, group_name = 'group', ...) {
 #' @author Guangchuang Yu
 #' @export
 groupClade <- function(.data, .node, group_name = 'group', overlap = 'overwrite', ...) {
+    .check_group_name(group_name)
     UseMethod("groupClade")
 }
 

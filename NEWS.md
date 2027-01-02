@@ -1,4 +1,6 @@
-# tidytree 0.5.0.005
+# tidytree 0.5.0.006
+
++ preserve node groups after pruning and rerooting, protect tree columns, and retain colliding annotations (2027-01-02, Sat)
 
 + document how tree grouping and user annotations interact during conversion and pruning (2027-01-02, Sat)
 

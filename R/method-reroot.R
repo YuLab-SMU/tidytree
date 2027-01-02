@@ -284,7 +284,7 @@ build_new_tree <- function(tree, node2old_new_lab, template = NULL, node_map = N
             val <- attr(template, a)
             if (length(val) != ape::Nnode(template, internal.only = FALSE)) next
             idx <- match(seq_len(ape::Nnode(res, internal.only = FALSE)), node_map$new)
-            attr(res, a) <- val[idx]
+            attr(res, a) <- val[node_map$old[idx]]
         }
     }
     return(res)

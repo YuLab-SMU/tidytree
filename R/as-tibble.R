@@ -39,6 +39,7 @@ as_tibble.phylo <- function(x, ...) {
             ## groupOTU & groupClade
             res[[group_]] <- attr(phylo, group_)
         }
+        attr(res, ".tidytree_group_cols") <- group
     }
     #class(res) <- c("tbl_tree", class(res))
     res <- add_class(res, 'tbl_tree')
@@ -46,12 +47,19 @@ as_tibble.phylo <- function(x, ...) {
 }
 
 ## Structural attributes of a phylo object are not grouping columns.
-.tidytree_reserved_phylo_attrs <- c("names", "class", "order", "reroot", "node_map")
+.tidytree_reserved_phylo_attrs <- c("names", "class", "order", "reroot", "node_map",
+                                    ".tidytree_group_cols")
+.tidytree_structural_cols <- c("node", "parent", "label", "branch.length", "isTip")
 
 ## Fail fast when a user-supplied group_name would overwrite structural metadata.
 .check_group_name <- function(group_name) {
-    if (length(group_name) == 1L &&
-        group_name %in% .tidytree_reserved_phylo_attrs) {
+    if (!is.character(group_name) || length(group_name) != 1L ||
+        is.na(group_name) || !nzchar(group_name)) {
+        stop("group_name must be a single non-empty character string",
+             call. = FALSE)
+    }
+    if (group_name %in% c(.tidytree_reserved_phylo_attrs,
+                          .tidytree_structural_cols)) {
         stop("group_name '", group_name, "' is reserved for tree structure metadata",
              call. = FALSE)
     }
@@ -66,18 +74,61 @@ as_tibble.phylo <- function(x, ...) {
     aa[vapply(aa, function(a) length(attr(phylo, a)) == n_nodes, logical(1))]
 }
 
+.tidytree_tbl_group_cols <- function(x) {
+    cols <- attr(x, ".tidytree_group_cols", exact = TRUE)
+    if (is.null(cols)) character(0) else as.character(cols)
+}
+
+.record_tbl_group_col <- function(x, group_name) {
+    attr(x, ".tidytree_group_cols") <-
+        unique(c(.tidytree_tbl_group_cols(x), group_name))
+    x
+}
+
+.prepare_tbl_group_col <- function(x, group_name) {
+    cols <- .tidytree_tbl_group_cols(x)
+    cols <- intersect(cols, colnames(x))
+    if (group_name %in% colnames(x)) {
+        if (group_name %in% cols) {
+            x[[group_name]] <- NULL
+        } else {
+            candidate <- paste0(group_name, ".anno")
+            if (candidate %in% colnames(x)) {
+                i <- 1L
+                while (paste0(group_name, ".anno", i) %in% colnames(x)) {
+                    i <- i + 1L
+                }
+                candidate <- paste0(group_name, ".anno", i)
+            }
+            names(x)[match(group_name, names(x))] <- candidate
+        }
+    }
+    attr(x, ".tidytree_group_cols") <- cols
+    x
+}
+
 ## Resolve a collision between a grouping attribute and user annotation columns
-## before joining get_tree_data() onto the tidy view. Both the plain name and
-## the .x/.y suffixed columns (when @data and @extraInfo both carry the name)
-## are removed from the view side; get.data() keeps the untouched user columns.
-.resolve_group_annotation_conflict <- function(phylo, annotda, by = "node") {
+## before joining get_tree_data() onto the tidy view. Only columns that can be
+## produced from the actual @data/@extraInfo slots are treated as collisions;
+## independent columns such as group.x, group.y or group.anno are preserved.
+.resolve_group_annotation_conflict <- function(phylo, annotda, by = "node",
+                                               data_cols = character(0),
+                                               extra_cols = character(0)) {
     if (is.null(annotda) || nrow(annotda) == 0L) return(annotda)
     n_nodes <- ape::Nnode(phylo, internal.only = FALSE)
     group <- .group_attr_names(phylo, n_nodes)
     cn <- colnames(annotda)
-    suffixed <- paste0(rep(group, each = 2L), c(".x", ".y"))
-    conflict <- unique(c(intersect(group, setdiff(cn, by)),
-                         intersect(suffixed, cn)))
+    data_cols <- setdiff(data_cols, by)
+    extra_cols <- setdiff(extra_cols, by)
+    present <- union(data_cols, extra_cols)
+    plain <- intersect(group, present)
+    both <- if (length(data_cols) && length(extra_cols)) {
+        intersect(group, intersect(data_cols, extra_cols))
+    } else character(0)
+    suffixed <- if (length(both)) {
+        as.vector(rbind(paste0(both, ".x"), paste0(both, ".y")))
+    } else character(0)
+    conflict <- unique(c(intersect(plain, cn), intersect(suffixed, cn)))
     if (length(conflict) > 0) {
         rlang::inform(
             c("Grouping column(s) in the tidy view come from the tree attribute:",
@@ -99,6 +150,7 @@ as_tibble.phylo <- function(x, ...) {
 #' @export
 as_tibble.treedata <- function(x, ...) {
     res <- as_tibble(x@phylo)
+    group_cols <- .tidytree_tbl_group_cols(res)
     tree_anno <- as_tibble(get_tree_data(x))
     if (nrow(tree_anno) > 0) {
         by <- "node"
@@ -113,9 +165,17 @@ as_tibble.treedata <- function(x, ...) {
         }
         ## A group attribute (from groupOTU/groupClade) takes precedence over
         ## an identically named column in @data/@extraInfo.
-        tree_anno <- .resolve_group_annotation_conflict(x@phylo, tree_anno, by = by)
+        data_cols <- if (nrow(x@data) > 0L) colnames(x@data) else character(0)
+        extra_cols <- if (nrow(x@extraInfo) > 0L) colnames(x@extraInfo) else character(0)
+        tree_anno <- .resolve_group_annotation_conflict(
+            x@phylo, tree_anno, by = by,
+            data_cols = data_cols, extra_cols = extra_cols)
         res <- full_join(res, tree_anno, by = by,
                          suffix = c("", ".anno"))
+    }
+    if (length(group_cols) > 0) {
+        attr(res, ".tidytree_group_cols") <-
+            intersect(group_cols, colnames(res))
     }
     return(res)
 }

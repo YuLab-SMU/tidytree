@@ -4,7 +4,11 @@
 }
 
 .extract_annotda.treedata <- function(x){
+    data_cols <- character(0)
+    extra_cols <- character(0)
     if (inherits(x, "treedata")){
+       data_cols <- if (nrow(x@data) > 0L) colnames(x@data) else character(0)
+       extra_cols <- if (nrow(x@extraInfo) > 0L) colnames(x@extraInfo) else character(0)
        annotda <- get_tree_data(x)
        phy <- x@phylo
        x <- x@phylo
@@ -22,10 +26,7 @@
         ## an identically named grouping attribute column; otherwise a column
         ## in @data/@extraInfo would be shadowed by the grouping column.
         group <- .group_attr_names(phy, ape::Nnode(phy, internal.only = FALSE))
-        cn <- colnames(annotda)
-        conflict <- group[group %in% cn |
-                          paste0(group, ".x") %in% cn |
-                          paste0(group, ".y") %in% cn]
+        conflict <- intersect(group, union(data_cols, extra_cols))
         if (length(conflict) > 0) {
             trdf <- trdf[, setdiff(colnames(trdf), conflict), drop = FALSE]
         }

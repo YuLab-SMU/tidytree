@@ -389,10 +389,12 @@ groupClade.tbl_tree <- function(.data, .node,
 
     overlap <- match.arg(overlap, c("origin", "overwrite", "abandon"))
     valid.tbl_tree(.data)
+    .check_group_name(group_name)
+    .data <- .prepare_tbl_group_col(.data, group_name)
 
     if (nrow(.data) == 0L) {
         .data[[group_name]] <- factor(character())
-        return(.data)
+        return(.record_tbl_group_col(.data, group_name))
     }
 
     label_lookup <- function(lbl) {
@@ -407,5 +409,5 @@ groupClade.tbl_tree <- function(.data, .node,
         overlap = overlap,
         label_lookup = label_lookup
     )
-    return(.data)
+    .record_tbl_group_col(.data, group_name)
 }
