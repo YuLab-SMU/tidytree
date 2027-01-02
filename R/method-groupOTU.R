@@ -17,10 +17,11 @@ gfocus <- function(phy, focus, group_name, focus_label=NULL,
     }
 
     n <- getNodeNum(phy)
-    if (is.null(attr(phy, group_name))) {
+    foc <- .phylo_group_value(phy, group_name)
+    if (is.null(foc)) {
         foc <- rep(0, n)
-    } else {
-        foc <- attr(phy, group_name)
+    } else if (is.factor(foc)) {
+        foc <- as.character(foc)
     }
     i <- max(suppressWarnings(as.numeric(foc)), na.rm=TRUE) + 1
     if (is.null(focus_label)) {
@@ -50,8 +51,7 @@ gfocus <- function(phy, focus, group_name, focus_label=NULL,
         foc[sn] <- focus_label
     }
 
-    attr(phy, group_name) <- foc
-    phy
+    .write_phylo_group(phy, group_name, foc, mirror = FALSE)
 }
 
 #' @method groupOTU phylo
@@ -60,7 +60,9 @@ groupOTU.phylo <- function(.data, .node, group_name="group", ...) {
     phy <- .data
     focus <- .node
     existing_groups <- group_names(phy)
-    attr(phy, group_name) <- NULL
+    if (group_name %in% existing_groups) {
+        phy <- drop_group(phy, group_name)
+    }
     if ( is(focus, "list") ) {
         for (i in seq_along(focus)) {
             phy <- gfocus(phy, focus[[i]], group_name, names(focus)[i], ...)
@@ -68,11 +70,10 @@ groupOTU.phylo <- function(.data, .node, group_name="group", ...) {
     } else {
         phy <- gfocus(phy, focus, group_name, ...)
     }
-    res <- attr(phy, group_name)
+    res <- .phylo_group_value(phy, group_name)
+    if (is.null(res)) res <- rep(0, getNodeNum(phy))
     res[is.na(res)] <- 0
-    attr(phy, group_name) <- factor(res)
-    phy <- .set_group_marker(phy, union(existing_groups, group_name))
-    return(phy)
+    .write_phylo_group(phy, group_name, factor(res), mirror = TRUE)
 }
 
 #' @method groupOTU treedata

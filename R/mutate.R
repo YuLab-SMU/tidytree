@@ -2,11 +2,14 @@
 #' @importFrom dplyr mutate
 #' @export
 mutate.tbl_tree <- function(.data, ...) {
+    old_group <- .tidytree_tbl_group_cols(.data)
+    old_meta <- .tidytree_get_annotation_meta(.data)
     res <- NextMethod()
     if (!valid.tbl_tree2(res)){
         res <- drop_class(res, 'tbl_tree')
+        return(res)
     }
-    res
+    .restore_tbl_provenance(res, old_group, old_meta)
 }
 
 #' @method mutate treedata

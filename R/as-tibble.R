@@ -34,13 +34,16 @@ as_tibble.phylo <- function(x, ...) {
 
     res <- res[order(res$node),]
     attrs <- .group_attr_names(phylo, nrow(res))
-    for (a in attrs) {
+    group <- .phylo_group_names(phylo)
+    for (a in setdiff(attrs, group)) {
         ## Export all node-length attributes as readable columns. Only
         ## explicitly recorded groups (or the legacy `group` factor) are
         ## marked as grouping columns.
         res[[a]] <- attr(phylo, a)
     }
-    group <- .phylo_group_names(phylo)
+    for (a in group) {
+        res[[a]] <- .phylo_group_value(phylo, a)
+    }
     if (.has_group_marker(phylo) || length(group) > 0) {
         attr(res, ".tidytree_group_cols") <- group
     }
@@ -51,7 +54,10 @@ as_tibble.phylo <- function(x, ...) {
 
 ## Structural attributes of a phylo object are not grouping columns.
 .tidytree_reserved_phylo_attrs <- c("names", "class", "order", "reroot", "node_map",
-                                    ".tidytree_group_cols")
+                                    ".tidytree_group_cols",
+                                    ".tidytree_groups",
+                                    ".tidytree_group_mirrors",
+                                    ".tidytree_annotation_meta")
 .tidytree_structural_cols <- c("node", "parent", "label", "branch.length", "isTip")
 
 ## Fail fast when a user-supplied group_name would overwrite structural metadata.
@@ -91,9 +97,13 @@ as_tibble.phylo <- function(x, ...) {
 .prepare_tbl_group_col <- function(x, group_name) {
     cols <- .tidytree_tbl_group_cols(x)
     cols <- intersect(cols, colnames(x))
+    meta <- .tidytree_get_annotation_meta(x)
     if (group_name %in% colnames(x)) {
         if (group_name %in% cols) {
             x[[group_name]] <- NULL
+            if (nrow(meta) > 0L) {
+                meta <- meta[meta$view != group_name, , drop = FALSE]
+            }
         } else {
             candidate <- paste0(group_name, ".anno")
             if (candidate %in% colnames(x)) {
@@ -103,11 +113,19 @@ as_tibble.phylo <- function(x, ...) {
                 }
                 candidate <- paste0(group_name, ".anno", i)
             }
+            idx <- match(group_name, meta$view)
+            if (!is.na(idx)) {
+                meta$view[idx] <- candidate
+            } else {
+                meta <- rbind(meta, tibble::tibble(
+                    view = candidate, original = group_name, slot = "data"
+                ))
+            }
             names(x)[match(group_name, names(x))] <- candidate
         }
     }
     attr(x, ".tidytree_group_cols") <- cols
-    x
+    .tidytree_set_annotation_meta(x, meta)
 }
 
 ## Resolve a collision between a grouping attribute and user annotation columns
@@ -154,33 +172,116 @@ as_tibble.treedata <- function(x, ...) {
     res <- as_tibble(x@phylo)
     group_cols <- .tidytree_tbl_group_cols(res)
     has_group_marker <- .has_group_marker(res)
-    tree_anno <- as_tibble(get_tree_data(x))
-    if (nrow(tree_anno) > 0) {
-        by <- "node"
-        tree_anno$node <- as.integer(tree_anno$node)
-        ## `parent` is a structural column of the tree view: joining on it
-        ## creates ghost rows when annotations store NA for internal/root nodes.
-        ## Keep the annotation under a distinct name instead.
-        if ("parent" %in% colnames(tree_anno)) {
-            new_nm <- "parent.anno"
-            while (new_nm %in% colnames(tree_anno)) new_nm <- paste0(new_nm, "1")
-            colnames(tree_anno)[colnames(tree_anno) == "parent"] <- new_nm
-        }
-        ## A group attribute (from groupOTU/groupClade) takes precedence over
-        ## an identically named column in @data/@extraInfo.
-        data_cols <- if (nrow(x@data) > 0L) colnames(x@data) else character(0)
-        extra_cols <- if (nrow(x@extraInfo) > 0L) colnames(x@extraInfo) else character(0)
-        tree_anno <- .resolve_group_annotation_conflict(
-            x@phylo, tree_anno, by = by,
-            data_cols = data_cols, extra_cols = extra_cols)
-        res <- full_join(res, tree_anno, by = by,
-                         suffix = c("", ".anno"))
+    view <- .build_annotation_view(x, colnames(res))
+    if (!is.null(view$anno)) {
+        res <- dplyr::full_join(res, view$anno, by = "node")
     }
     if (has_group_marker || length(group_cols) > 0) {
         attr(res, ".tidytree_group_cols") <-
             intersect(group_cols, colnames(res))
     }
+    res <- .tidytree_set_annotation_meta(res, view$meta)
     return(res)
+}
+
+.build_annotation_view <- function(x, occupied) {
+    d <- x@data
+    e <- x@extraInfo
+    empty_meta <- .tidytree_empty_annotation_meta()
+    d_has <- is.data.frame(d) && nrow(d) > 0L
+    e_has <- is.data.frame(e) && nrow(e) > 0L
+    if (!d_has && !e_has) {
+        return(list(anno = NULL, meta = empty_meta))
+    }
+    d0 <- d
+    e0 <- e
+    if (d_has) d0$node <- as.integer(d0$node)
+    if (e_has) e0$node <- as.integer(e0$node)
+    dn <- if (d_has) setdiff(colnames(d0), "node") else character(0)
+    en <- if (e_has) setdiff(colnames(e0), "node") else character(0)
+
+    entries <- list()
+    if (d_has && e_has) {
+        sfx <- c(".__tidytree_data", ".__tidytree_extra")
+        while (any(paste0(c(dn, en), sfx[1]) %in% c(dn, en)) ||
+               any(paste0(c(dn, en), sfx[2]) %in% c(dn, en))) {
+            sfx <- paste0(sfx, "_")
+        }
+        joined <- dplyr::full_join(d0, e0, by = "node", suffix = sfx)
+        for (nm in dn) {
+            entries[[length(entries) + 1L]] <- list(
+                orig = nm, slot = "data",
+                src = if (nm %in% en) paste0(nm, sfx[1]) else nm
+            )
+        }
+        for (nm in en) {
+            entries[[length(entries) + 1L]] <- list(
+                orig = nm, slot = "extraInfo",
+                src = if (nm %in% dn) paste0(nm, sfx[2]) else nm
+            )
+        }
+    } else if (d_has) {
+        joined <- d0
+        for (nm in dn) {
+            entries[[length(entries) + 1L]] <- list(
+                orig = nm, slot = "data", src = nm
+            )
+        }
+    } else {
+        joined <- e0
+        for (nm in en) {
+            entries[[length(entries) + 1L]] <- list(
+                orig = nm, slot = "extraInfo", src = nm
+            )
+        }
+    }
+
+    origs <- vapply(entries, function(z) z$orig, character(1))
+    reserved_orig <- unique(origs[!origs %in% occupied])
+    used_view <- occupied
+    assigned <- character(0)
+    tree_anno <- tibble::tibble(node = joined$node)
+    meta_rows <- vector("list", length(entries))
+
+    for (i in seq_along(entries)) {
+        z <- entries[[i]]
+        orig <- z$orig
+        cand <- orig
+        if (cand %in% used_view || cand %in% assigned) {
+            base <- paste0(orig, ".anno")
+            cand <- base
+            if (cand %in% used_view || cand %in% assigned ||
+                cand %in% reserved_orig) {
+                j <- 1L
+                repeat {
+                    cand <- paste0(base, j)
+                    if (!(cand %in% used_view || cand %in% assigned ||
+                          cand %in% reserved_orig)) break
+                    j <- j + 1L
+                }
+            }
+        }
+        used_view <- c(used_view, cand)
+        assigned <- c(assigned, cand)
+        tree_anno[[cand]] <- joined[[z$src]]
+        meta_rows[[i]] <- tibble::tibble(
+            view = cand, original = orig, slot = z$slot
+        )
+    }
+    meta <- if (length(meta_rows)) dplyr::bind_rows(meta_rows) else empty_meta
+    renamed <- meta[meta$view != meta$original, , drop = FALSE]
+    if (nrow(renamed) > 0L) {
+        rlang::inform(
+            c("Column collision in the tidy tree view:",
+              paste0("  ", paste0(renamed$original, " -> ", renamed$view),
+                     collapse = ", "),
+              "The original annotation columns are available with get.data()."),
+            .frequency = "once",
+            .frequency_id = paste0("tidytree-view-collision-",
+                                   paste(renamed$view, collapse = "-"))
+        )
+    }
+    list(anno = tree_anno, meta = meta)
 }
 
 

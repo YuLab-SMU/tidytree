@@ -43,11 +43,26 @@ left_join.phylo <- function(x, y, by=NULL, copy=FALSE, ...){
 #' @export
 left_join.tbl_tree <- function(x, y, by = NULL, copy = FALSE, 
                                suffix = c(".x", ".y"), ..., keep = NULL){
+    old_group <- .tidytree_tbl_group_cols(x)
+    old_meta <- .tidytree_get_annotation_meta(x)
+    old_names <- names(x)
     x <- NextMethod()
     if (!valid.tbl_tree2(x)){
         x <- drop_class(x, 'tbl_tree')
+        return(x)
     }
-    return(x)
+    new_names <- names(x)
+    map <- vapply(old_names, function(nm) {
+        if (nm %in% new_names) {
+            nm
+        } else if (paste0(nm, ".x") %in% new_names) {
+            paste0(nm, ".x")
+        } else {
+            NA_character_
+        }
+    }, character(1))
+    map <- map[!is.na(map)]
+    .restore_tbl_provenance(x, old_group, old_meta, map)
 }
 
 

@@ -281,16 +281,43 @@ build_new_tree <- function(tree, node2old_new_lab, template = NULL, node_map = N
     # `order` are owned by ape and must not be copied. Keep an explicit group
     # marker only for groups whose attribute was actually remapped.
     if (!is.null(template) && !is.null(node_map)) {
+        old_n <- ape::Nnode(template, internal.only = FALSE)
+        new_n <- ape::Nnode(res, internal.only = FALSE)
+        idx <- match(seq_len(new_n), node_map$new)
+        old_idx <- node_map$old[idx]
+        remap <- function(val) {
+            out <- rep(NA, new_n)
+            ok <- !is.na(idx)
+            out[ok] <- val[old_idx[ok]]
+            out
+        }
         copied <- character(0)
         for (a in setdiff(names(attributes(template)), .tidytree_reserved_phylo_attrs)) {
             val <- attr(template, a)
-            if (length(val) != ape::Nnode(template, internal.only = FALSE)) next
-            idx <- match(seq_len(ape::Nnode(res, internal.only = FALSE)), node_map$new)
-            attr(res, a) <- val[node_map$old[idx]]
+            if (length(val) != old_n) next
+            attr(res, a) <- remap(val)
             copied <- c(copied, a)
+        }
+        old_store <- attr(template, .tidytree_groups_attr, exact = TRUE)
+        if (is.list(old_store)) {
+            new_store <- lapply(old_store, function(val) {
+                if (length(val) != old_n) return(val)
+                out <- remap(val)
+                if (is.factor(val)) {
+                    factor(out, levels = levels(val))
+                } else {
+                    out
+                }
+            })
+            attr(res, .tidytree_groups_attr) <- new_store
+            attr(res, .tidytree_group_mirrors_attr) <-
+                intersect(.group_mirror_names(template), names(new_store))
         }
         if (.has_group_marker(template)) {
             marker <- intersect(.group_marker_names(template), copied)
+            if (is.list(old_store)) {
+                marker <- intersect(marker, names(old_store))
+            }
             res <- .set_group_marker(res, marker)
         }
     }

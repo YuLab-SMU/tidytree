@@ -280,12 +280,19 @@ test_that("groupClade.treedata never drops a user column named like the group", 
     expect_identical(td2@extraInfo, td@extraInfo)
     expect_identical(get.data(td2)$group, tb$group)
 
-    ## The tidy view shows the new grouping, with no dplyr collision suffixes
-    out <- as_tibble(td2)
-    expect_false(any(grepl("\\.(x|y|anno)$", colnames(out))))
+    ## The tidy view shows the grouping and keeps the annotation under .anno
+    out <- suppressMessages(as_tibble(td2))
+    expect_false(any(c("group.x", "group.y") %in% colnames(out)))
+    expect_true("group.anno" %in% colnames(out))
     expect_identical(out$group,
                      as_tibble(groupClade(tr, c(CladeA = 11, CladeB = 13)))$group)
+    expect_identical(out$group.anno, tb$group)
     expect_identical(out$score, tb$score)
+
+    back <- as.treedata(out)
+    expect_identical(get.data(back)$group, tb$group)
+    expect_equal(as.character(get_group(back, "group")),
+                 as.character(get_group(td2, "group")))
 })
 
 test_that("as_tibble.treedata explains a group/annotation name collision once", {
@@ -297,7 +304,10 @@ test_that("as_tibble.treedata explains a group/annotation name collision once", 
     ## A distinct group_name gives a fresh frequency id, so the one-time
     ## message is guaranteed to fire here regardless of test order.
     expect_message(out <- as_tibble(td), "get.data")
-    expect_false(any(grepl("\\.(x|y|anno)$", colnames(out))))
+    expect_false(any(c("Taxon.x", "Taxon.y") %in% colnames(out)))
+    expect_true("Taxon.anno" %in% colnames(out))
+    expect_identical(out$Taxon.anno, tb$Taxon)
+    expect_true(is.factor(out$Taxon))
     expect_identical(get.data(td)$Taxon, tb$Taxon)
 })
 

@@ -18,6 +18,9 @@ as.phylo.tbl_tree <- function(x, ...) {
     ## differences; ape::as.hclust.phylo() expects half edge lengths
     ## (height = 2 * branching.times).
     bl_scale <- attr(x, "bl_scale")
+    group_cols <- .tbl_group_names(x)
+    groups <- lapply(group_cols, function(nm) x[[nm]])
+    names(groups) <- group_cols
 
     edge <- x[, c("parent", "node")]
     i <- which(edge[,1] != 0 & edge[,1] != edge[,2])
@@ -57,6 +60,9 @@ as.phylo.tbl_tree <- function(x, ...) {
         }
         phylo$root.edge <- root_edge
     }
+    if (length(groups) > 0L) {
+        phylo <- .set_phylo_groups(phylo, groups)
+    }
     return(phylo)
 }
 
@@ -75,11 +81,45 @@ as.phylo.tbl_tree <- function(x, ...) {
 #' full_join(x, d, by = 'label') %>% as.treedata
 as.treedata.tbl_tree <- function(tree, ...) {
     data <- tree
-    cn <- colnames(data)
-    idx <- cn[!cn %in% c("parent", "branch.length", "label", "isTip", "x", "y", "branch", "angle")]
-    res <- new("treedata",
-               phylo = as.phylo.tbl_tree(data))
-    if (length(idx))
-        res@data <- as_tibble(data[, idx])
+    group_cols <- .tbl_group_names(data)
+    res <- new("treedata", phylo = as.phylo.tbl_tree(data))
+    meta <- .tidytree_get_annotation_meta(data)
+    excluded <- c("parent", "branch.length", "label", "isTip",
+                  "x", "y", "branch", "angle", group_cols)
+    node <- if ("node" %in% colnames(data)) as.integer(data$node) else
+        seq_len(nrow(data))
+
+    data_cols <- list()
+    extra_cols <- list()
+    used <- character(0)
+    if (nrow(meta) > 0L) {
+        for (i in seq_len(nrow(meta))) {
+            v <- meta$view[i]
+            if (!v %in% colnames(data)) next
+            orig <- meta$original[i]
+            slot <- meta$slot[i]
+            if (is.na(slot) || !slot %in% c("data", "extraInfo")) {
+                slot <- "data"
+            }
+            if (slot == "extraInfo") {
+                extra_cols[[orig]] <- data[[v]]
+            } else {
+                data_cols[[orig]] <- data[[v]]
+            }
+            used <- c(used, v)
+        }
+    }
+    unknown <- setdiff(colnames(data), c(excluded, used, "node"))
+    for (nm in unknown) {
+        if (!nm %in% names(data_cols)) data_cols[[nm]] <- data[[nm]]
+    }
+
+    res@data <- tibble::tibble(node = node)
+    for (nm in names(data_cols)) res@data[[nm]] <- data_cols[[nm]]
+    if (length(extra_cols) > 0L) {
+        ex <- tibble::tibble(node = node)
+        for (nm in names(extra_cols)) ex[[nm]] <- extra_cols[[nm]]
+        res@extraInfo <- ex
+    }
     return(res)
 }

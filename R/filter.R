@@ -24,9 +24,12 @@ filter.treedata <- function(.data, ..., .preserve=FALSE, keep.td=TRUE){
 #' @method filter tbl_tree
 #' @export
 filter.tbl_tree <- function(.data, ..., .preserve = FALSE){
+    old_group <- .tidytree_tbl_group_cols(.data)
+    old_meta <- .tidytree_get_annotation_meta(.data)
     x <- NextMethod()
     if (!valid.tbl_tree2(x)){
         x <- drop_class(x, name='tbl_tree')
+        return(x)
     }
-    return(x)
+    .restore_tbl_provenance(x, old_group, old_meta)
 }

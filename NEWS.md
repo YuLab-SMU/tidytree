@@ -1,4 +1,6 @@
-# tidytree 0.5.0.007
+# tidytree 0.5.0.008
+
++ store grouping results in `.tidytree_groups` with safe legacy attribute mirrors, and keep grouping and annotation provenance through `tbl_tree` conversions and tidy verbs (2027-01-02, Sat)
 
 + add `group_names()`, `get_group()`, `get_groups()` and `drop_group()` for trees and tidy tables (2027-01-02, Sat)
 
